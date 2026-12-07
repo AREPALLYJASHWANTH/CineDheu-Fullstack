@@ -1,0 +1,14 @@
+{
+  "name": "cinedheu-web-functions",
+  "description": "Trusted Firebase Cloud Functions v2 for CineDheu roles, broadcasts, review verdicts, status, and VIP expiry.",
+  "main": "index.js",
+  "engines": {
+    "node": "20"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.4.0",
+    "firebase-functions": "^6.1.0",
+    "zod": "^3.25.0"
+  },
+  "private": true
+}

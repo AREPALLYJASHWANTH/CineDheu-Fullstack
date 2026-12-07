@@ -1,0 +1,250 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    function isAdmin() {
+      return signedIn() && (
+        request.auth.token.admin == true ||
+        request.auth.token.role == 'admin'
+      );
+    }
+
+    function isOwner(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function onlyChanged(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    function isString(value, min, max) {
+      return value is string && value.size() >= min && value.size() <= max;
+    }
+
+    function isNumberIn(value, min, max) {
+      return value is number && value >= min && value <= max;
+    }
+
+    /* ------------------------------------------------------------------
+       Users & personal data
+       ------------------------------------------------------------------ */
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+
+      // Users may initialize their own non-privileged profile with FREE membership only.
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && request.resource.data.role == 'user'
+        && request.resource.data.accountStatus == 'active'
+        && (!('membershipType' in request.resource.data) || request.resource.data.membershipType == 'FREE')
+        && request.resource.data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'role',
+          'accountStatus', 'membershipType', 'createdAt', 'updatedAt', 'lastSeenAt'
+        ]);
+
+      // Users may only update safe display fields. Role, accountStatus, and VIP fields are server/admin controlled.
+      allow update: if isAdmin()
+        || (isOwner(userId) && onlyChanged([
+          'displayName', 'photoURL', 'lastSeenAt', 'updatedAt'
+        ]));
+
+      allow delete: if isAdmin();
+
+      match /watchlist/{itemId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if isOwner(userId)
+          && isString(request.resource.data.contentUrl, 8, 1000)
+          && isString(request.resource.data.title, 1, 240)
+          && isString(request.resource.data.stableId, 1, 128)
+          && request.resource.data.keys().hasOnly([
+            'stableId', 'title', 'contentUrl', 'posterUrl', 'backdropUrl',
+            'mediaType', 'overview', 'rating', 'quality', 'language',
+            'addedAt', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      match /progress/{progressId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if isOwner(userId)
+          && isString(request.resource.data.contentUrl, 8, 1000)
+          && isString(request.resource.data.title, 1, 240)
+          && isString(request.resource.data.progressKey, 1, 128)
+          && request.resource.data.positionMs is number && request.resource.data.positionMs >= 0
+          && request.resource.data.durationMs is number && request.resource.data.durationMs >= 0
+          && request.resource.data.keys().hasOnly([
+            'progressKey', 'mediaId', 'episodeId', 'title', 'subtitle',
+            'contentUrl', 'seriesUrl', 'posterUrl', 'backdropUrl',
+            'mediaType', 'positionMs', 'durationMs', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      match /preferences/{prefId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow write: if isOwner(userId)
+          && prefId == 'main'
+          && request.resource.data.keys().hasOnly([
+            'audioLanguage', 'subtitleLanguage', 'quality', 'autoplayNext',
+            'subtitleFontScale', 'subtitleColor', 'subtitleBgOpacity',
+            'subtitleEdge', 'reduceMotion', 'showAdult', 'syncSearchHistory',
+            'profileTheme', 'updatedAt'
+          ]);
+      }
+
+      match /notifications/{notificationId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, delete: if false;
+        allow update: if isAdmin()
+          || (isOwner(userId) && onlyChanged(['read', 'readAt']) && request.resource.data.read is bool);
+      }
+
+      match /devices/{installationId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if isOwner(userId)
+          && isString(request.resource.data.token, 10, 4096)
+          && request.resource.data.keys().hasOnly([
+            'token', 'platform', 'userAgent', 'pushEnabled', 'createdAt', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+    }
+
+    /* ------------------------------------------------------------------
+       Reviews & Community Verdict Summaries
+       ------------------------------------------------------------------ */
+    match /reviews/{reviewId} {
+      allow read: if resource.data.status == 'approved'
+        || (signedIn() && resource.data.uid == uid())
+        || isAdmin();
+
+      allow create: if signedIn()
+        && request.resource.data.uid == uid()
+        && request.resource.data.status == 'pending'
+        && isString(request.resource.data.mediaId, 1, 128)
+        && isString(request.resource.data.contentUrl, 8, 1000)
+        && isString(request.resource.data.title, 1, 240)
+        && isNumberIn(request.resource.data.rating, 1, 10)
+        && isString(request.resource.data.comment, 3, 1200)
+        && request.resource.data.keys().hasOnly([
+          'mediaId', 'contentUrl', 'title', 'uid', 'authorName',
+          'authorPhoto', 'authorIsVip', 'rating', 'comment', 'status',
+          'createdAt', 'updatedAt'
+        ]);
+
+      allow update: if isAdmin()
+        || (signedIn()
+          && resource.data.uid == uid()
+          && request.resource.data.uid == uid()
+          && request.resource.data.status == 'pending'
+          && isNumberIn(request.resource.data.rating, 1, 10)
+          && isString(request.resource.data.comment, 3, 1200)
+          && onlyChanged([
+            'rating', 'comment', 'status', 'updatedAt'
+          ]));
+
+      allow delete: if isAdmin()
+        || (signedIn() && resource.data.uid == uid() && resource.data.status == 'pending');
+    }
+
+    match /reviewSummaries/{mediaId} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    /* ------------------------------------------------------------------
+       VIP Plans, Memberships, Payments & Audit (Server-controlled)
+       ------------------------------------------------------------------ */
+    match /vipPlans/{planId} {
+      allow read: if resource.data.isActive == true || isAdmin();
+      allow write: if false;
+    }
+
+    match /vipMemberships/{membershipId} {
+      allow read: if (signedIn() && resource.data.uid == uid()) || isAdmin();
+      allow write: if false;
+    }
+
+    match /vipPayments/{paymentId} {
+      allow read: if (signedIn() && resource.data.uid == uid()) || isAdmin();
+      allow write: if false;
+    }
+
+    match /vipWebhookEvents/{eventId} {
+      allow read, write: if false;
+    }
+
+    match /vipAudit/{eventId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    match /vipRedeemCodes/{codeId} {
+      allow read, write: if false;
+    }
+
+    match /privateServerConfig/{docId} {
+      allow read, write: if false;
+    }
+
+    /* ------------------------------------------------------------------
+       Broadcasts & Admin Audit
+       ------------------------------------------------------------------ */
+    match /broadcasts/{broadcastId} {
+      allow read: if isAdmin() || (signedIn() && resource.data.status in ['sent', 'partial']);
+      allow write: if false;
+    }
+
+    match /adminAudit/{eventId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    /* ------------------------------------------------------------------
+       App Configuration, Overrides & Content Entitlements
+       ------------------------------------------------------------------ */
+    match /appConfig/{docId} {
+      allow read: if docId == 'public' || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /catalogueOverrides/{overrideId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /customCatalogue/{itemId} {
+      allow read: if resource.data.published != false || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /contentEntitlements/{contentId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /aiKnowledge/{entryId} {
+      allow read: if resource.data.active == true || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /releases/{releaseId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

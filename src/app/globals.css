@@ -1,0 +1,92 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --bg: #08090D;
+  --surface: #11131A;
+  --surface-2: #181B25;
+  --primary: #E50936;
+  --primary-dark: #B3062A;
+  --gold: #FBBF24;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background:
+    radial-gradient(1100px 520px at 8% -10%, rgba(229, 9, 54, 0.1), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, rgba(90, 30, 160, 0.07), transparent 55%),
+    #08090D;
+  color: #FFFFFF;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+body.theme-crimson-gold {
+  background:
+    radial-gradient(1000px 480px at 15% -10%, rgba(251, 191, 36, 0.12), transparent 60%),
+    radial-gradient(900px 500px at 95% 0%, rgba(229, 9, 54, 0.14), transparent 55%),
+    #08090D;
+}
+
+body.theme-royal-noir {
+  background:
+    radial-gradient(1000px 480px at 10% -10%, rgba(251, 191, 36, 0.15), transparent 58%),
+    radial-gradient(900px 520px at 90% 0%, rgba(217, 119, 6, 0.09), transparent 55%),
+    #08090D;
+}
+
+body.theme-emerald-gold {
+  background:
+    radial-gradient(1000px 480px at 10% -10%, rgba(16, 185, 129, 0.1), transparent 58%),
+    radial-gradient(900px 520px at 90% 0%, rgba(251, 191, 36, 0.1), transparent 55%),
+    #08090D;
+}
+
+body.reduce-motion *,
+body.reduce-motion *::before,
+body.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.vip-gold-card {
+  background:
+    radial-gradient(120% 100% at 100% 0%, rgba(251, 191, 36, 0.22), transparent 55%),
+    linear-gradient(135deg, #181B25 0%, #11131A 55%, #0D0F15 100%);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(251, 191, 36, 0.18);
+}
+
+.focus-ring:focus-visible {
+  outline: 2px solid #E50936;
+  outline-offset: 2px;
+}

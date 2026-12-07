@@ -1,0 +1,171 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { requireAdmin } from "@/lib/auth/server";
+import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
+import { fetchHomeCatalogue } from "@/lib/api/catalogue";
+import { getPublicAppConfig } from "@/services/maintenance";
+import { evaluateMembershipStatus, normalizeMembershipDoc } from "@/services/vip/entitlements";
+import type { HomeResponse } from "@/lib/schemas/catalogue";
+import { toIsoStringSafe } from "@/lib/utils";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: NextRequest) {
+  const authRes = await requireAdmin(request);
+  if (authRes.error) return authRes.error;
+
+  const started = Date.now();
+  let home: HomeResponse | null = null;
+  let apiHealth: { ok: boolean; latencyMs: number; error?: string } = { ok: false, latencyMs: 0 };
+
+  try {
+    const res = await fetchHomeCatalogue(null, false);
+    home = res.data as HomeResponse;
+    apiHealth = { ok: true, latencyMs: Date.now() - started };
+  } catch (err) {
+    apiHealth = {
+      ok: false,
+      latencyMs: Date.now() - started,
+      error: err instanceof Error ? err.message : "Catalogue API unreachable"
+    };
+  }
+
+  const cfg = await getPublicAppConfig();
+  const catalogueItems = home ? home.sections.flatMap((s) => s.items) : [];
+  const uniqueLinks = new Set(catalogueItems.map((i) => i.link));
+
+  if (!isFirebaseAdminConfigured()) {
+    return NextResponse.json({
+      apiHealth,
+      catalogue: {
+        totalTitles: uniqueLinks.size,
+        totalSections: home?.sections.length || 0,
+        ottPlatforms: home?.ottPlatforms.length || 0,
+        genres: home?.genres.length || 0,
+        languages: home?.languages.length || 0,
+        topTitles: catalogueItems.slice(0, 6),
+        topGenres: home?.genres.slice(0, 8) || [],
+        topOtt: home?.ottPlatforms.slice(0, 8) || []
+      },
+      firebaseAdminConfigured: false,
+      maintenance: {
+        active: cfg.maintenanceMode,
+        headline: cfg.maintenanceHeadline,
+        message: cfg.maintenanceMessage,
+        expectedReopenAt: cfg.expectedReopenAt,
+        updatedAt: cfg.updatedAt
+      },
+      users: { total: 0, active: 0, admins: 0 },
+      vip: { totalMembers: 0, active: 0, expired: 0, suspended: 0, revoked: 0, revenueByCurrency: {} },
+      reviews: { pending: 0, approved: 0, total: 0 },
+      broadcasts: { total: 0, recent: [] },
+      ai: { knowledgeEntries: 0, totalChats: 0 },
+      recentAudit: []
+    });
+  }
+
+  const db = getAdminDb();
+  const nowMs = Date.now();
+  const [usersSnap, reviewsSnap, broadcastsSnap, auditSnap, aiSnap, vipMembersSnap, vipPaymentsSnap, aiStatsSnap] =
+    await Promise.all([
+      db.collection("users").limit(500).get(),
+      db.collection("reviews").limit(300).get(),
+      db.collection("broadcasts").orderBy("createdAt", "desc").limit(10).get().catch(() => db.collection("broadcasts").limit(10).get()),
+      db.collection("adminAudit").orderBy("createdAt", "desc").limit(20).get().catch(() => db.collection("adminAudit").limit(20).get()),
+      db.collection("aiKnowledge").limit(300).get(),
+      db.collection("vipMemberships").limit(500).get(),
+      db.collection("vipPayments").where("status", "==", "verified").limit(500).get(),
+      db.collection("aiStats").doc("daily").get().catch(() => null)
+    ]);
+
+  const users = usersSnap.docs.map((d) => d.data());
+  const reviews = reviewsSnap.docs.map((d) => d.data());
+  const memberships = vipMembersSnap.docs.map((d) => normalizeMembershipDoc(d.id, d.data()));
+
+  // Count distinct membership statuses using server time
+  let vipActive = 0;
+  let vipExpired = 0;
+  let vipSuspended = 0;
+  let vipRevoked = 0;
+  for (const m of memberships) {
+    const ev = evaluateMembershipStatus([m], nowMs);
+    if (ev.effectiveStatus === "active") vipActive++;
+    else if (ev.effectiveStatus === "expired") vipExpired++;
+    else if (ev.effectiveStatus === "suspended") vipSuspended++;
+    else if (ev.effectiveStatus === "revoked") vipRevoked++;
+  }
+
+  const revenueByCurrency: Record<string, number> = {};
+  vipPaymentsSnap.docs.forEach((d) => {
+    const p = d.data();
+    const cur = String(p.currency || "INR").toUpperCase();
+    revenueByCurrency[cur] = (revenueByCurrency[cur] || 0) + (Number(p.amount) || 0);
+  });
+
+  const recentAudit = auditSnap.docs.map((d) => {
+    const a = d.data();
+    return {
+      id: d.id,
+      action: String(a.action || ""),
+      actorUid: String(a.actorUid || ""),
+      actorEmail: String(a.actorEmail || ""),
+      entity: String(a.entity || ""),
+      createdAt: toIsoStringSafe(a.createdAt)
+    };
+  });
+
+  return NextResponse.json({
+    apiHealth,
+    firebaseAdminConfigured: true,
+    catalogue: {
+      totalTitles: uniqueLinks.size,
+      totalSections: home?.sections.length || 0,
+      ottPlatforms: home?.ottPlatforms.length || 0,
+      genres: home?.genres.length || 0,
+      languages: home?.languages.length || 0,
+      topTitles: catalogueItems.slice(0, 6),
+      topGenres: home?.genres.slice(0, 8) || [],
+      topOtt: home?.ottPlatforms.slice(0, 8) || []
+    },
+    maintenance: {
+      active: cfg.maintenanceMode,
+      headline: cfg.maintenanceHeadline,
+      message: cfg.maintenanceMessage,
+      expectedReopenAt: cfg.expectedReopenAt,
+      updatedAt: cfg.updatedAt,
+      updatedBy: cfg.updatedBy || null
+    },
+    users: {
+      total: users.length,
+      active: users.filter((u) => (u.accountStatus || "active") === "active").length,
+      admins: users.filter((u) => u.role === "admin").length
+    },
+    vip: {
+      totalMembers: memberships.length,
+      active: vipActive,
+      expired: vipExpired,
+      suspended: vipSuspended,
+      revoked: vipRevoked,
+      revenueByCurrency
+    },
+    reviews: {
+      pending: reviews.filter((r) => r.status === "pending").length,
+      approved: reviews.filter((r) => r.status === "approved").length,
+      total: reviews.length
+    },
+    broadcasts: {
+      total: broadcastsSnap.size,
+      recent: broadcastsSnap.docs.slice(0, 5).map((d) => ({
+        id: d.id,
+        title: d.data().title,
+        status: d.data().status,
+        type: d.data().type,
+        createdAt: toIsoStringSafe(d.data().createdAt)
+      }))
+    },
+    ai: {
+      knowledgeEntries: aiSnap.size,
+      totalChats: Number(aiStatsSnap?.data()?.totalChats || 0)
+    },
+    recentAudit
+  });
+}

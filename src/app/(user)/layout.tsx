@@ -1,0 +1,386 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  Bell,
+  Bookmark,
+  Clock,
+  Compass,
+  Crown,
+  Eye,
+  Home,
+  LayoutDashboard,
+  LogOut,
+  Search,
+  Settings,
+  ShieldCheck,
+  User as UserIcon
+} from "lucide-react";
+import { useAuth } from "@/lib/client/auth-context";
+import { useLibrary } from "@/lib/client/library-store";
+import { MaintenanceScreen } from "@/components/shared/maintenance-screen";
+import { Button, VipBadge } from "@/components/shared/ui";
+
+export default function UserLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const {
+    user,
+    isAdmin,
+    role,
+    isVip,
+    unreadCount,
+    appConfig,
+    maintenanceActive,
+    viewAsUser,
+    setViewAsUser,
+    openAuthModal,
+    signOut
+  } = useAuth();
+  const { watchlist } = useLibrary();
+
+  const [searchQuery, setSearchQuery] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "/") {
+        const tag = (document.activeElement?.tagName || "").toLowerCase();
+        if (tag === "input" || tag === "textarea" || tag === "select") return;
+        e.preventDefault();
+        const el = document.getElementById("header-search-input") as HTMLInputElement | null;
+        if (el) el.focus();
+        else router.push("/search");
+      }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [router]);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = searchQuery.trim();
+    router.push(q ? `/search?q=${encodeURIComponent(q)}` : "/search");
+  };
+
+  if (maintenanceActive && !isAdmin) {
+    return <MaintenanceScreen />;
+  }
+
+  const navItems = [
+    { href: "/", label: "Home", icon: Home },
+    { href: "/browse", label: "Browse", icon: Compass },
+    { href: "/watchlist", label: "Watchlist", icon: Bookmark },
+    { href: "/history", label: "History", icon: Clock },
+    { href: "/vip", label: "VIP", icon: Crown, gold: true }
+  ];
+
+  const displayName = user?.displayName || user?.email?.split("@")[0] || "Account";
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      {viewAsUser && role === "admin" && (
+        <div className="flex items-center justify-between gap-3 border-b border-[#F59E0B]/30 bg-[#F59E0B]/15 px-4 py-2 text-xs text-[#FCD34D]">
+          <div className="flex items-center gap-2">
+            <Eye className="h-4 w-4" />
+            <span>
+              <strong>View-as-User Preview:</strong> You are viewing the standard user interface. Production admin privileges are untouched.
+            </span>
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setViewAsUser(false);
+              router.push("/admin");
+            }}
+          >
+            Return to Admin
+          </Button>
+        </div>
+      )}
+
+      {appConfig?.banner && (
+        <div className="border-b border-[#E50936]/30 bg-[#E50936]/15 px-4 py-2 text-center text-xs font-medium text-white">
+          {appConfig.banner}
+        </div>
+      )}
+
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#08090D]/85 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-[1560px] items-center gap-3 px-4 md:px-6">
+          <Link href="/" className="flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#FF2D55] to-[#B3062A] shadow-lg shadow-[#E50936]/25">
+              <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white">
+                <path d="M8 5.5v13l11-6.5-11-6.5Z" />
+              </svg>
+            </span>
+            <span className="font-display text-lg font-extrabold tracking-tight text-white">
+              Cine<span className="text-[#E50936]">Dheu</span>
+            </span>
+          </Link>
+
+          <nav className="ml-4 hidden items-center gap-1 md:flex" aria-label="Primary">
+            {navItems.map((item) => {
+              const active = pathname === item.href;
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
+                    active
+                      ? item.gold
+                        ? "bg-[#FBBF24]/15 text-[#FBBF24]"
+                        : "bg-white/10 text-white"
+                      : item.gold
+                        ? "text-[#FBBF24]/85 hover:bg-[#FBBF24]/10 hover:text-[#FBBF24]"
+                        : "text-[#A1A1AA] hover:bg-white/5 hover:text-white"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div className="ml-auto flex items-center gap-2">
+            <form onSubmit={handleSearchSubmit} className="relative hidden sm:block">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717A]" />
+              <input
+                id="header-search-input"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search movies, series…"
+                aria-label="Search the catalogue"
+                className="h-9 w-48 rounded-xl border border-white/10 bg-[#11131A] pl-8 pr-8 text-xs text-white placeholder-[#71717A] transition-all focus:w-64 focus:border-[#E50936] focus:outline-none lg:w-64"
+              />
+              <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-white/10 px-1 text-[10px] text-[#71717A]">
+                /
+              </kbd>
+            </form>
+
+            <Link
+              href="/search"
+              aria-label="Search"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#11131A] text-[#A1A1AA] hover:text-white sm:hidden"
+            >
+              <Search className="h-4 w-4" />
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (user) router.push("/notifications");
+                else openAuthModal({ mode: "signin", reason: "Sign in to view your notifications." });
+              }}
+              aria-label="Notifications"
+              className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#11131A] text-[#A1A1AA] hover:border-white/25 hover:text-white"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#E50936] px-1 text-[10px] font-bold text-white">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
+            </button>
+
+            <Link
+              href="/watchlist"
+              aria-label="Watchlist"
+              className="relative hidden h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#11131A] text-[#A1A1AA] hover:border-white/25 hover:text-white md:flex"
+            >
+              <Bookmark className="h-4 w-4" />
+              {watchlist.length > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#E50936] px-1 text-[10px] font-bold text-white">
+                  {watchlist.length > 99 ? "99+" : watchlist.length}
+                </span>
+              )}
+            </Link>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setMenuOpen((o) => !o)}
+                className="flex h-9 items-center gap-2 rounded-xl border border-white/15 bg-[#11131A] px-2.5 text-xs font-semibold text-white hover:border-white/30"
+              >
+                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#E50936]/20 text-[#FF2D55]">
+                  {user ? displayName.slice(0, 1).toUpperCase() : <UserIcon className="h-3.5 w-3.5" />}
+                </span>
+                <span className="hidden max-w-[110px] truncate sm:inline">{user ? displayName : "Sign in"}</span>
+                {user && isVip && <Crown className="h-3.5 w-3.5 text-[#FBBF24]" />}
+              </button>
+
+              {menuOpen && (
+                <div
+                  className="absolute right-0 top-11 z-40 w-64 rounded-2xl border border-white/15 bg-[#11131A] p-2 shadow-2xl"
+                  onMouseLeave={() => setMenuOpen(false)}
+                >
+                  {user ? (
+                    <>
+                      <div className="border-b border-white/10 px-3 py-2.5">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate text-xs font-bold text-white">{displayName}</span>
+                          {isVip && <VipBadge compact />}
+                        </div>
+                        <div className="truncate text-[11px] text-[#71717A]">{user.email}</div>
+                        {isAdmin && (
+                          <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-[#FBBF24]">
+                            <ShieldCheck className="h-3 w-3" /> Administrator
+                          </span>
+                        )}
+                      </div>
+                      <Link
+                        href="/account"
+                        onClick={() => setMenuOpen(false)}
+                        className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-xs text-[#E4E4E7] hover:bg-white/10"
+                      >
+                        <UserIcon className="h-3.5 w-3.5" /> Account &amp; Sync
+                      </Link>
+                      <Link
+                        href="/vip"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs text-[#FBBF24] hover:bg-[#FBBF24]/10"
+                      >
+                        <Crown className="h-3.5 w-3.5" /> VIP Membership
+                      </Link>
+                      <Link
+                        href="/notifications"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs text-[#E4E4E7] hover:bg-white/10"
+                      >
+                        <Bell className="h-3.5 w-3.5" /> Notifications
+                        {unreadCount > 0 && (
+                          <span className="ml-auto rounded-full bg-[#E50936] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            {unreadCount}
+                          </span>
+                        )}
+                      </Link>
+                      {isAdmin && (
+                        <Link
+                          href="/admin"
+                          onClick={() => setMenuOpen(false)}
+                          className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-[#FBBF24] hover:bg-white/10"
+                        >
+                          <LayoutDashboard className="h-3.5 w-3.5" /> Admin Dashboard
+                        </Link>
+                      )}
+                      <Link
+                        href="/settings"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs text-[#E4E4E7] hover:bg-white/10"
+                      >
+                        <Settings className="h-3.5 w-3.5" /> Settings
+                      </Link>
+                      <div className="my-1 h-px bg-white/10" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          signOut();
+                        }}
+                        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold text-[#FCA5A5] hover:bg-[#EF4444]/15"
+                      >
+                        <LogOut className="h-3.5 w-3.5" /> Sign out
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <div className="px-3 py-2 text-xs text-[#A1A1AA]">
+                        <strong className="block text-white">Browsing as Guest</strong>
+                        <span>Read-only catalogue access. Sign in for sync, reviews, and VIP.</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          openAuthModal({ mode: "signin" });
+                        }}
+                        className="mt-1 flex w-full items-center gap-2 rounded-xl bg-[#E50936] px-3 py-2 text-xs font-semibold text-white"
+                      >
+                        Sign in
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          openAuthModal({ mode: "register" });
+                        }}
+                        className="mt-1 flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs text-[#E4E4E7] hover:bg-white/10"
+                      >
+                        Create account
+                      </button>
+                      <Link
+                        href="/vip"
+                        onClick={() => setMenuOpen(false)}
+                        className="mt-1 flex items-center gap-2 rounded-xl px-3 py-2 text-xs text-[#FBBF24] hover:bg-[#FBBF24]/10"
+                      >
+                        <Crown className="h-3.5 w-3.5" /> Explore VIP
+                      </Link>
+                      <Link
+                        href="/settings"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs text-[#E4E4E7] hover:bg-white/10"
+                      >
+                        <Settings className="h-3.5 w-3.5" /> Settings
+                      </Link>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main id="main-content" className="mx-auto w-full max-w-[1560px] flex-1 px-4 pb-24 pt-5 md:px-6 md:pb-12">
+        {children}
+      </main>
+
+      <footer className="hidden border-t border-white/10 bg-[#0B0D13] py-8 md:block">
+        <div className="mx-auto flex max-w-[1560px] flex-wrap items-center justify-between gap-4 px-6 text-xs text-[#71717A]">
+          <div>
+            <strong className="text-white">CineDheu</strong> — Independent media discovery &amp; streaming platform.
+          </div>
+          <div className="flex items-center gap-4">
+            <Link href="/browse" className="hover:text-white">Browse</Link>
+            <Link href="/vip" className="text-[#FBBF24] hover:underline">VIP</Link>
+            <Link href="/watchlist" className="hover:text-white">Watchlist</Link>
+            <Link href="/settings" className="hover:text-white">Settings</Link>
+          </div>
+        </div>
+      </footer>
+
+      <nav
+        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-white/10 bg-[#08090D]/95 py-1.5 backdrop-blur-xl md:hidden"
+        aria-label="Mobile navigation"
+      >
+        {[
+          { href: "/", label: "Home", icon: Home },
+          { href: "/browse", label: "Browse", icon: Compass },
+          { href: "/search", label: "Search", icon: Search },
+          { href: "/watchlist", label: "Library", icon: Bookmark },
+          { href: "/vip", label: "VIP", icon: Crown }
+        ].map((item) => {
+          const active = pathname === item.href;
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold ${
+                active ? "text-[#FF2D55]" : item.href === "/vip" ? "text-[#FBBF24]" : "text-[#71717A]"
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}

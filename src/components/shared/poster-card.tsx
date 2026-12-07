@@ -1,0 +1,121 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { Bookmark, Check, Crown, Play, Star } from "lucide-react";
+import type { CatalogueItem } from "@/lib/schemas/catalogue";
+import { cleanDisplayTitle, isSeriesType, mediaTypeLabel, shortQuality } from "@/lib/utils";
+import { useLibrary } from "@/lib/client/library-store";
+
+const FALLBACK_POSTER =
+  "data:image/svg+xml;charset=utf-8," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600"><rect width="400" height="600" fill="#181B25"/><circle cx="200" cy="275" r="46" fill="none" stroke="#2D3244" stroke-width="3"/><path d="M188 255v40l36-20-36-20Z" fill="#2D3244"/></svg>'
+  );
+
+export function PosterCard({
+  item,
+  progressPct
+}: {
+  item: CatalogueItem;
+  progressPct?: number;
+}) {
+  const { isInWatchlist, toggleWatchlist } = useLibrary();
+  const [imgSrc, setImgSrc] = useState(item.image || FALLBACK_POSTER);
+  const inWatchlist = isInWatchlist(item.link);
+  const detailsUrl = `/details?url=${encodeURIComponent(item.link)}`;
+  const playUrl = isSeriesType(item.type)
+    ? detailsUrl
+    : `/watch?url=${encodeURIComponent(item.link)}&title=${encodeURIComponent(item.title)}`;
+  const quality = shortQuality(item.quality);
+
+  return (
+    <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#11131A] transition-transform duration-200 hover:-translate-y-0.5 hover:border-white/25">
+      <div className="relative aspect-[2/3] w-full overflow-hidden bg-[#181B25]">
+        <Link href={detailsUrl} aria-label={item.title} className="block h-full w-full">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={imgSrc}
+            alt={cleanDisplayTitle(item.title)}
+            loading="lazy"
+            onError={() => setImgSrc(FALLBACK_POSTER)}
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08090D] via-transparent to-black/30 opacity-90" />
+        </Link>
+
+        {/* Top badges */}
+        <div className="pointer-events-none absolute left-2 right-2 top-2 flex flex-wrap items-center justify-between gap-1">
+          <div className="flex flex-wrap items-center gap-1">
+            {item.accessLevel === "vip_only" && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-gradient-to-r from-[#FBBF24] to-[#D97706] px-1.5 py-0.5 text-[10px] font-extrabold text-black shadow">
+                <Crown className="h-2.5 w-2.5" /> VIP
+              </span>
+            )}
+            {quality && (
+              <span className="rounded-md bg-black/75 px-1.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
+                {quality}
+              </span>
+            )}
+          </div>
+          {item.rating && (
+            <span className="inline-flex items-center gap-0.5 rounded-md bg-black/75 px-1.5 py-0.5 text-[10px] font-bold text-[#FBBF24] backdrop-blur-sm">
+              <Star className="h-2.5 w-2.5 fill-current" />
+              {item.rating}
+            </span>
+          )}
+        </div>
+
+        {/* Hover actions */}
+        <div className="absolute bottom-2 right-2 flex items-center gap-1.5 opacity-95 md:opacity-0 md:transition-opacity md:group-hover:opacity-100">
+          <Link
+            href={playUrl}
+            aria-label={`Play ${item.title}`}
+            className="focus-ring flex h-8 w-8 items-center justify-center rounded-full bg-[#E50936] text-white shadow-lg hover:bg-[#B3062A]"
+          >
+            <Play className="h-3.5 w-3.5 fill-current" />
+          </Link>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              toggleWatchlist(item);
+            }}
+            aria-label={inWatchlist ? "Remove from watchlist" : "Add to watchlist"}
+            className={`focus-ring flex h-8 w-8 items-center justify-center rounded-full border backdrop-blur-md transition-colors ${
+              inWatchlist
+                ? "border-[#E50936] bg-[#E50936]/30 text-white"
+                : "border-white/25 bg-black/65 text-white hover:bg-black/85"
+            }`}
+          >
+            {inWatchlist ? <Check className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
+          </button>
+        </div>
+
+        {progressPct !== undefined && progressPct > 0 && (
+          <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/15">
+            <div className="h-full bg-[#E50936]" style={{ width: `${Math.min(100, progressPct)}%` }} />
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-1 flex-col gap-0.5 p-2.5">
+        <Link
+          href={detailsUrl}
+          className="line-clamp-2 text-xs font-semibold leading-snug text-white hover:text-[#FF2D55]"
+        >
+          {cleanDisplayTitle(item.title)}
+        </Link>
+        <div className="mt-auto flex items-center gap-1.5 pt-1 text-[10px] text-[#71717A]">
+          <span>{mediaTypeLabel(item.type)}</span>
+          {item.language && (
+            <>
+              <span>·</span>
+              <span className="truncate">{item.language}</span>
+            </>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
