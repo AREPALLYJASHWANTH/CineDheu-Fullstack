@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/client/auth-context";
 import { fetchDetailsWithFallback, fetchHomeWithFallback } from "@/lib/client/catalogue-fetch";
 import { isSeriesType, qualityRank } from "@/lib/utils";
 import { PosterCard } from "@/components/shared/poster-card";
+import { RequestTitleModal } from "@/components/shared/request-title-modal";
 import { Button, ErrorBanner, SkeletonCard } from "@/components/shared/ui";
 
 function BrowseInner() {
@@ -36,6 +37,7 @@ function BrowseInner() {
   }, [initialTypeFilter]);
   const [sortBy, setSortBy] = useState<"default" | "title" | "rating" | "quality">("default");
   const [showFilters, setShowFilters] = useState(false);
+  const [requestOpen, setRequestOpen] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 24;
 
@@ -167,6 +169,9 @@ function BrowseInner() {
             <option value="rating">Top Rated</option>
             <option value="quality">Quality</option>
           </select>
+          <Button size="sm" variant="secondary" onClick={() => setRequestOpen(true)}>
+            Request Title
+          </Button>
         </div>
       </div>
 
@@ -288,6 +293,8 @@ function BrowseInner() {
           </Button>
         </div>
       )}
+
+      <RequestTitleModal open={requestOpen} onClose={() => setRequestOpen(false)} />
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { useAuth } from "@/lib/client/auth-context";
 import { fetchHomeWithFallback, fetchSearchWithFallback } from "@/lib/client/catalogue-fetch";
 import { useLibrary } from "@/lib/client/library-store";
 import { PosterCard } from "@/components/shared/poster-card";
+import { RequestTitleModal } from "@/components/shared/request-title-modal";
 import { ErrorBanner, SkeletonCard } from "@/components/shared/ui";
 import { toast } from "sonner";
 
@@ -38,6 +39,7 @@ function SearchInner() {
   const [error, setError] = useState("");
   const [data, setData] = useState<SearchResponse | null>(null);
   const [popularItems, setPopularItems] = useState<CatalogueItem[]>([]);
+  const [requestModalOpen, setRequestModalOpen] = useState(false);
   const [voiceSupported, setVoiceSupported] = useState(false);
   const [listening, setListening] = useState(false);
 
@@ -320,7 +322,14 @@ function SearchInner() {
       ) : data && data.results.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-white/15 bg-[#11131A] p-8 text-center">
           <p className="text-sm font-bold text-white">No titles matched &ldquo;{debouncedQuery}&rdquo;</p>
-          <p className="mt-1 text-xs text-[#71717A]">Try another keyword or explore trending moods.</p>
+          <p className="mt-1 text-xs text-[#71717A]">Try another keyword, explore trending moods, or request this title.</p>
+          <button
+            type="button"
+            onClick={() => setRequestModalOpen(true)}
+            className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#E50936] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#B3062A]"
+          >
+            <Sparkles className="h-3.5 w-3.5" /> Request &ldquo;{debouncedQuery}&rdquo;
+          </button>
         </div>
       ) : (
         <div className="space-y-4">
@@ -353,6 +362,12 @@ function SearchInner() {
           </div>
         </div>
       )}
+
+      <RequestTitleModal
+        open={requestModalOpen}
+        onClose={() => setRequestModalOpen(false)}
+        initialTitle={debouncedQuery || queryText.trim()}
+      />
     </div>
   );
 }

@@ -34,6 +34,15 @@ export interface PublicAppConfig {
     vipSubscriptionsEnabled: boolean;
     googleSignInEnabled: boolean;
   };
+  promoBanner: {
+    enabled: boolean;
+    eyebrow: string;
+    title: string;
+    subtitle: string;
+    ctaLabel: string;
+    ctaHref: string;
+    imageUrl: string;
+  };
   updatedAt: string | null;
   updatedBy?: string | null;
 }
@@ -67,6 +76,15 @@ export const DEFAULT_APP_CONFIG: PublicAppConfig = {
     requireEmailVerification: false,
     vipSubscriptionsEnabled: true,
     googleSignInEnabled: false
+  },
+  promoBanner: {
+    enabled: false,
+    eyebrow: "Spotlight",
+    title: "",
+    subtitle: "",
+    ctaLabel: "Explore Now",
+    ctaHref: "/vip",
+    imageUrl: ""
   },
   updatedAt: null,
   updatedBy: null
@@ -133,6 +151,18 @@ function mergeConfig(raw: Record<string, unknown> | undefined): PublicAppConfig 
       vipSubscriptionsEnabled: flags.vipSubscriptionsEnabled !== false,
       googleSignInEnabled: Boolean(flags.googleSignInEnabled)
     },
+    promoBanner: (() => {
+      const pb = (r.promoBanner && typeof r.promoBanner === "object" ? r.promoBanner : {}) as Record<string, unknown>;
+      return {
+        enabled: Boolean(pb.enabled),
+        eyebrow: typeof pb.eyebrow === "string" && pb.eyebrow.trim() ? pb.eyebrow.trim() : "Spotlight",
+        title: typeof pb.title === "string" ? pb.title : "",
+        subtitle: typeof pb.subtitle === "string" ? pb.subtitle : "",
+        ctaLabel: typeof pb.ctaLabel === "string" && pb.ctaLabel.trim() ? pb.ctaLabel.trim() : "Explore Now",
+        ctaHref: typeof pb.ctaHref === "string" && pb.ctaHref.trim() ? pb.ctaHref.trim() : "/vip",
+        imageUrl: typeof pb.imageUrl === "string" ? pb.imageUrl : ""
+      };
+    })(),
     updatedAt: toIsoStringSafe(r.updatedAt),
     updatedBy: typeof r.updatedBy === "string" ? r.updatedBy : null
   };

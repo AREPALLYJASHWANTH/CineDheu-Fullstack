@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Compass, Crown, Info, Play, Sparkles, Star, X } from "lucide-react";
@@ -33,8 +33,8 @@ function OttLogoThumb({ name, logoUrl }: { name: string; logoUrl: string }) {
 }
 
 export default function HomePage() {
-  const { user, authFetch, openAuthModal } = useAuth();
-  const { progress, prefs, removeProgress } = useLibrary();
+  const { user, appConfig, authFetch, openAuthModal } = useAuth();
+  const { watchlist, progress, prefs, removeProgress } = useLibrary();
   const [heroIndex, setHeroIndex] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
   const [showWelcomeBar, setShowWelcomeBar] = useState(false);
@@ -72,6 +72,49 @@ export default function HomePage() {
   const continueWatching = progress
     .filter((p) => p.durationMs > 0 && p.positionMs / p.durationMs < 0.95 && p.positionMs > 10000)
     .slice(0, 10);
+
+  const recommendedForYou = useMemo(() => {
+    const historyTokens = new Set<string>();
+    const watchedLinks = new Set<string>();
+    progress.forEach((p) => {
+      if (p.contentUrl) watchedLinks.add(p.contentUrl);
+      if (p.mediaType) historyTokens.add(p.mediaType.toLowerCase());
+    });
+    watchlist.forEach((w) => {
+      if (w.contentUrl) watchedLinks.add(w.contentUrl);
+      if (w.mediaType) historyTokens.add(w.mediaType.toLowerCase());
+      if (w.language) {
+        w.language.split(/[,/|]+/).forEach((tok) => {
+          const clean = tok.trim().toLowerCase();
+          if (clean.length > 2) historyTokens.add(clean);
+        });
+      }
+    });
+    if (!historyTokens.size) return [];
+
+    const candidates = new Map<string, { item: CatalogueItem; score: number }>();
+    for (const sec of sections) {
+      for (const item of sec.items) {
+        if (watchedLinks.has(item.link)) continue;
+        let score = 0;
+        if (item.type && historyTokens.has(item.type.toLowerCase())) score += 2;
+        if (item.language) {
+          for (const tok of historyTokens) {
+            if (item.language.toLowerCase().includes(tok)) score += 2;
+          }
+        }
+        if (score > 0 && !candidates.has(item.link)) {
+          candidates.set(item.link, { item, score });
+        }
+      }
+    }
+    return Array.from(candidates.values())
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 15)
+      .map((x) => x.item);
+  }, [sections, progress, watchlist]);
+
+  const promo = appConfig?.promoBanner;
 
   if (isLoading) {
     return (
@@ -389,6 +432,44 @@ export default function HomePage() {
             );
           })}
         </HorizontalSliderRail>
+      )}
+
+      {/* Admin Custom Spotlight / Promo Banner */}
+      {promo?.enabled && promo.title && (
+        <section className="relative overflow-hidden rounded-2xl border border-[#FBBF24]/30 bg-gradient-to-r from-[#1A121D] via-[#121420] to-[#191528] p-5 shadow-xl sm:p-6">
+          {promo.imageUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={promo.imageUrl}
+              alt={promo.title}
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20"
+            />
+          )}
+          <div className="relative z-10 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="space-y-1">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#FBBF24]/20 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#FBBF24]">
+                <Sparkles className="h-3 w-3" /> {promo.eyebrow || "Spotlight"}
+              </span>
+              <h2 className="font-display text-lg font-extrabold text-white sm:text-xl">{promo.title}</h2>
+              {promo.subtitle && <p className="max-w-2xl text-xs text-[#D4D4D8]">{promo.subtitle}</p>}
+            </div>
+            <Link href={promo.ctaHref || "/vip"} className="flex-none">
+              <Button size="sm" variant="gold">
+                {promo.ctaLabel || "Explore Now"}
+              </Button>
+            </Link>
+          </div>
+        </section>
+      )}
+
+      {/* Personalized Recommendations */}
+      {recommendedForYou.length > 0 && (
+        <PosterRow
+          title="Recommended For You"
+          subtitle="Picked from your watch history & bookmarks"
+          items={recommendedForYou}
+          seeAllHref="/browse"
+        />
       )}
 
       {/* Catalogue Sections */}

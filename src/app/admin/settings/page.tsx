@@ -44,6 +44,15 @@ export default function AdminSettingsPage() {
       requireEmailVerification: false,
       vipSubscriptionsEnabled: true,
       googleSignInEnabled: true
+    },
+    promoBanner: {
+      enabled: false,
+      eyebrow: "Spotlight",
+      title: "",
+      subtitle: "",
+      ctaLabel: "Explore Now",
+      ctaHref: "/vip",
+      imageUrl: ""
     }
   });
 
@@ -77,6 +86,15 @@ export default function AdminSettingsPage() {
           requireEmailVerification: Boolean(s.featureFlags?.requireEmailVerification),
           vipSubscriptionsEnabled: s.featureFlags?.vipSubscriptionsEnabled !== false,
           googleSignInEnabled: s.featureFlags?.googleSignInEnabled !== false
+        },
+        promoBanner: {
+          enabled: Boolean(s.promoBanner?.enabled),
+          eyebrow: s.promoBanner?.eyebrow || "Spotlight",
+          title: s.promoBanner?.title || "",
+          subtitle: s.promoBanner?.subtitle || "",
+          ctaLabel: s.promoBanner?.ctaLabel || "Explore Now",
+          ctaHref: s.promoBanner?.ctaHref || "/vip",
+          imageUrl: s.promoBanner?.imageUrl || ""
         }
       });
     } catch (err) {
@@ -118,7 +136,8 @@ export default function AdminSettingsPage() {
           defaultQuality: form.defaultQuality,
           defaultAutoplayNext: form.defaultAutoplayNext,
           allowedDownloadHosts,
-          featureFlags: form.featureFlags
+          featureFlags: form.featureFlags,
+          promoBanner: form.promoBanner
         })
       });
       const json = await res.json();
@@ -351,6 +370,78 @@ export default function AdminSettingsPage() {
                 />
               </label>
             ))}
+          </div>
+
+          <div className="space-y-3 border-t border-white/10 pt-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-white">Home Promo / Spotlight Banner</h3>
+              <label className="inline-flex items-center gap-2 text-xs text-white">
+                <input
+                  type="checkbox"
+                  checked={form.promoBanner.enabled}
+                  onChange={(e) =>
+                    setForm({ ...form, promoBanner: { ...form.promoBanner, enabled: e.target.checked } })
+                  }
+                />
+                Show on Home
+              </label>
+            </div>
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <input
+                type="text"
+                placeholder="Eyebrow (e.g., Weekend Offer)"
+                value={form.promoBanner.eyebrow}
+                onChange={(e) =>
+                  setForm({ ...form, promoBanner: { ...form.promoBanner, eyebrow: e.target.value } })
+                }
+                className="rounded-xl border border-white/15 bg-[#0A0A0D] px-3 py-2 text-xs text-white outline-none"
+              />
+              <input
+                type="text"
+                placeholder="Banner Title"
+                value={form.promoBanner.title}
+                onChange={(e) =>
+                  setForm({ ...form, promoBanner: { ...form.promoBanner, title: e.target.value } })
+                }
+                className="rounded-xl border border-white/15 bg-[#0A0A0D] px-3 py-2 text-xs text-white outline-none"
+              />
+              <input
+                type="text"
+                placeholder="CTA Label (e.g., Get VIP)"
+                value={form.promoBanner.ctaLabel}
+                onChange={(e) =>
+                  setForm({ ...form, promoBanner: { ...form.promoBanner, ctaLabel: e.target.value } })
+                }
+                className="rounded-xl border border-white/15 bg-[#0A0A0D] px-3 py-2 text-xs text-white outline-none"
+              />
+              <input
+                type="text"
+                placeholder="CTA Route (e.g., /vip or /browse)"
+                value={form.promoBanner.ctaHref}
+                onChange={(e) =>
+                  setForm({ ...form, promoBanner: { ...form.promoBanner, ctaHref: e.target.value } })
+                }
+                className="rounded-xl border border-white/15 bg-[#0A0A0D] px-3 py-2 text-xs text-white outline-none"
+              />
+            </div>
+            <input
+              type="text"
+              placeholder="Subtitle / Description"
+              value={form.promoBanner.subtitle}
+              onChange={(e) =>
+                setForm({ ...form, promoBanner: { ...form.promoBanner, subtitle: e.target.value } })
+              }
+              className="w-full rounded-xl border border-white/15 bg-[#0A0A0D] px-3 py-2 text-xs text-white outline-none"
+            />
+            <input
+              type="url"
+              placeholder="Optional Background Artwork HTTPS URL"
+              value={form.promoBanner.imageUrl}
+              onChange={(e) =>
+                setForm({ ...form, promoBanner: { ...form.promoBanner, imageUrl: e.target.value } })
+              }
+              className="w-full rounded-xl border border-white/15 bg-[#0A0A0D] px-3 py-2 text-xs text-white outline-none"
+            />
           </div>
         </Card>
       </div>

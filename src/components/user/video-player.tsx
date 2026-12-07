@@ -8,6 +8,7 @@ import {
   Captions,
   Check,
   Download,
+  Flag,
   Gauge,
   Maximize,
   Minimize,
@@ -87,7 +88,7 @@ export function VideoPlayer({
   streamsData: StreamsResponse;
   nextEpisode?: Episode | null;
 }) {
-  const { appConfig } = useAuth();
+  const { appConfig, authFetch } = useAuth();
   const { prefs, findProgress, savePlaybackProgress, updatePrefs } = useLibrary();
   const downloadsEnabled = appConfig?.featureFlags?.downloadsEnabled !== false;
   const shellRef = useRef<HTMLDivElement | null>(null);
@@ -141,7 +142,11 @@ export function VideoPlayer({
 
   const [cues, setCues] = useState<Cue[]>([]);
   const [activeSub, setActiveSub] = useState<ExternalSubtitle | null>(null);
+  const [subOffsetSec, setSubOffsetSec] = useState(0);
   const [nextCountdown, setNextCountdown] = useState<number | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportReason, setReportReason] = useState("Video won't load / dead server");
+  const [reportBusy, setReportBusy] = useState(false);
 
   const mergedSubtitles = useMemo(() => {
     const all = [...streamsData.subtitles, ...(currentStream?.subtitles || [])];
@@ -510,9 +515,39 @@ export function VideoPlayer({
 
   const activeCueText = useMemo(() => {
     if (!cues.length) return "";
-    const active = cues.filter((c) => c.start <= currentTime && c.end >= currentTime);
+    const adjusted = Math.max(0, currentTime - subOffsetSec);
+    const active = cues.filter((c) => c.start <= adjusted && c.end >= adjusted);
     return active.map((c) => c.text).join("\n");
-  }, [cues, currentTime]);
+  }, [cues, currentTime, subOffsetSec]);
+
+  const submitStreamReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentStream) return;
+    setReportBusy(true);
+    try {
+      const res = await authFetch("/api/user/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "report",
+          contentUrl,
+          title,
+          episodeId,
+          server: currentStream.server,
+          streamUrl: currentStream.link,
+          reason: reportReason
+        })
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error?.message || "Failed to send report.");
+      toast.success("Broken link reported. Thank you — our team will check it soon.");
+      setReportOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not submit report.");
+    } finally {
+      setReportBusy(false);
+    }
+  };
 
   if (!currentStream) {
     return (
@@ -662,7 +697,10 @@ export function VideoPlayer({
               <Button size="sm" onClick={() => setMenuTab("servers")}>
                 <Server className="h-3.5 w-3.5" /> Switch Server
               </Button>
-              {currentStream.downloadUrl && (
+              <Button size="sm" variant="secondary" onClick={() => setReportOpen(true)}>
+                <Flag className="h-3.5 w-3.5" /> Report Issue
+              </Button>
+              {currentStream.downloadUrl && downloadsEnabled && (
                 <a href={currentStream.downloadUrl} target="_blank" rel="noopener noreferrer">
                   <Button size="sm" variant="secondary">
                     <Download className="h-3.5 w-3.5" /> Download
@@ -676,14 +714,17 @@ export function VideoPlayer({
         {/* Next Episode Overlay */}
         {nextCountdown !== null && nextEpisode && (
           <div
-            className={`absolute right-4 z-20 w-72 rounded-2xl border border-white/20 bg-[#11131A]/95 p-4 shadow-2xl ${
+            className={`absolute right-4 z-20 w-72 rounded-2xl border border-white/20 bg-[#0A0C14]/85 p-4 shadow-2xl backdrop-blur-2xl ${
               fullscreen ? "bottom-28" : "bottom-4"
             }`}
           >
-            <div className="text-[11px] font-bold uppercase text-[#FBBF24]">Up next in {nextCountdown}s</div>
+            <div className="flex items-center justify-between text-[11px] font-bold uppercase text-[#FBBF24]">
+              <span>Up Next</span>
+              <span className="rounded-full bg-[#FBBF24]/20 px-2 py-0.5 text-[10px]">in {nextCountdown}s</span>
+            </div>
             <div className="mt-1 truncate text-sm font-bold text-white">{nextEpisode.title}</div>
             <div className="mt-3 flex gap-2">
-              <Link href={`/watch?url=${encodeURIComponent(contentUrl)}&ep=${encodeURIComponent(nextEpisode.id)}&title=${encodeURIComponent(title)}`}>
+              <Link href={`/watch?url=${encodeURIComponent(contentUrl)}&ep=${encodeURIComponent(nextEpisode.id)}${nextEpisode.season ? `&season=${encodeURIComponent(nextEpisode.season)}` : ""}&title=${encodeURIComponent(title)}`}>
                 <Button size="sm">
                   <SkipForward className="h-3.5 w-3.5" /> Play Now
                 </Button>
@@ -799,6 +840,15 @@ export function VideoPlayer({
             >
               Audio
             </button>
+            <button
+              type="button"
+              onClick={() => setReportOpen(true)}
+              aria-label="Report broken stream"
+              title="Report broken stream"
+              className="rounded-lg p-1.5 text-[#A1A1AA] hover:bg-white/10 hover:text-white"
+            >
+              <Flag className="h-3.5 w-3.5" />
+            </button>
             <button type="button" onClick={togglePip} aria-label="Picture in picture" className="rounded-lg p-1.5 hover:bg-white/10">
               <PictureInPicture2 className="h-4 w-4" />
             </button>
@@ -903,7 +953,41 @@ export function VideoPlayer({
               )}
 
               {menuTab === "subtitles" && (
-                <div className="space-y-1.5">
+                <div className="space-y-2.5">
+                  {activeSub && (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0D0F17] p-2.5 text-xs">
+                      <div>
+                        <div className="font-semibold text-white">Subtitle Sync</div>
+                        <div className="text-[10px] text-[#71717A]">
+                          {subOffsetSec === 0 ? "0.0s (default)" : `${subOffsetSec > 0 ? "+" : ""}${subOffsetSec.toFixed(1)}s`}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setSubOffsetSec((s) => Math.max(-10, Math.round((s - 0.5) * 10) / 10))}
+                          className="rounded-lg border border-white/15 bg-[#181B25] px-2 py-1 text-[11px] font-bold text-white hover:border-white/30"
+                        >
+                          -0.5s
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSubOffsetSec(0)}
+                          className="rounded-lg border border-white/15 bg-[#181B25] px-2 py-1 text-[11px] text-[#A1A1AA] hover:text-white"
+                        >
+                          Reset
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSubOffsetSec((s) => Math.min(10, Math.round((s + 0.5) * 10) / 10))}
+                          className="rounded-lg border border-white/15 bg-[#181B25] px-2 py-1 text-[11px] font-bold text-white hover:border-white/30"
+                        >
+                          +0.5s
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  <div className="space-y-1.5">
                   <button
                     type="button"
                     onClick={() => loadSubtitleTrack(null)}
@@ -935,6 +1019,7 @@ export function VideoPlayer({
                       </button>
                     ))
                   )}
+                  </div>
                 </div>
               )}
 
@@ -1002,6 +1087,54 @@ export function VideoPlayer({
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {reportOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setReportOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+        >
+          <form
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={submitStreamReport}
+            className="w-full max-w-md space-y-4 rounded-2xl border border-white/15 bg-[#11131A] p-5 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-base font-bold text-white">Report Playback Issue</h3>
+              <button
+                type="button"
+                onClick={() => setReportOpen(false)}
+                className="rounded-lg p-1 text-[#A1A1AA] hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <p className="text-xs text-[#A1A1AA]">
+              Reporting server: <strong className="text-white">{currentStream?.server}</strong>
+            </p>
+            <select
+              value={reportReason}
+              onChange={(e) => setReportReason(e.target.value)}
+              className="w-full rounded-xl border border-white/15 bg-[#181B25] px-3 py-2 text-xs text-white focus:border-[#E50936] focus:outline-none"
+            >
+              <option value="Video won't load / dead server">Video won&apos;t load / dead server</option>
+              <option value="Wrong audio / language track">Wrong audio / language track</option>
+              <option value="Subtitles missing or out of sync">Subtitles missing or out of sync</option>
+              <option value="Heavy buffering / broken quality">Heavy buffering / broken quality</option>
+              <option value="Wrong movie / episode mismatch">Wrong movie / episode mismatch</option>
+            </select>
+            <div className="flex justify-end gap-2">
+              <Button type="button" size="sm" variant="ghost" onClick={() => setReportOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" disabled={reportBusy}>
+                {reportBusy ? "Submitting…" : "Send Report"}
+              </Button>
+            </div>
+          </form>
         </div>
       )}
     </div>

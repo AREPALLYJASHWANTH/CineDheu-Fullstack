@@ -364,6 +364,51 @@ function AdminBroadcastsInner() {
         maxWidth="max-w-2xl"
       >
         <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-white/10 bg-[#0A0A0D] p-2.5">
+            <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-[#71717A]">Quick Templates:</span>
+            {[
+              {
+                label: "VIP Promo",
+                patch: {
+                  type: "vip_benefits_announced" as const,
+                  audience: "free_members" as const,
+                  title: "Unlock NovaFilm VIP in INR",
+                  message: "Stream exclusive movies, series, and unlock dark-gold themes starting at ₹99 via UPI.",
+                  link: "/vip"
+                }
+              },
+              {
+                label: "New Drops",
+                patch: {
+                  type: "announcement" as const,
+                  audience: "all_active_users" as const,
+                  title: "New 4K Movies & Series Added!",
+                  message: "Fresh releases in Hindi, Bangla, and English are now live. Tap to start watching.",
+                  link: "/browse"
+                }
+              },
+              {
+                label: "Maintenance Alert",
+                patch: {
+                  type: "maintenance" as const,
+                  audience: "all_active_users" as const,
+                  title: "Scheduled Maintenance Window",
+                  message: "NovaFilm servers will undergo a brief upgrade tonight for faster streaming speeds.",
+                  link: "/"
+                }
+              }
+            ].map((tpl) => (
+              <button
+                key={tpl.label}
+                type="button"
+                onClick={() => setForm((prev) => ({ ...prev, ...tpl.patch }))}
+                className="rounded-lg border border-white/15 bg-[#181B25] px-2.5 py-1 text-[11px] font-semibold text-[#D4D4D8] hover:border-[#E50936] hover:text-white"
+              >
+                {tpl.label}
+              </button>
+            ))}
+          </div>
+
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#A1A1AA]">Type</label>

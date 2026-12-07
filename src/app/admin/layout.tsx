@@ -11,6 +11,7 @@ import {
   Download,
   Eye,
   Film,
+  Flag,
   Home,
   LayoutGrid,
   LogOut,
@@ -51,6 +52,7 @@ const ADMIN_NAV = [
     items: [
       { href: "/admin/users", label: "Users & Roles", icon: Users },
       { href: "/admin/reviews", label: "Reviews", icon: MessageSquare },
+      { href: "/admin/requests", label: "Requests & Reports", icon: Flag },
       { href: "/admin/broadcasts", label: "Broadcasts", icon: Megaphone }
     ]
   },

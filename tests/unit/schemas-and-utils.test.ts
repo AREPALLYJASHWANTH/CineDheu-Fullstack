@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  AppConfigPatchSchema,
+  FeedbackModerationSchema,
+  StreamReportInputSchema,
+  UserRequestInputSchema
+} from "@/lib/schemas/admin";
+import {
   normalizeHomeResponse,
   normalizeSearchResponse,
   normalizeStreamsResponse
@@ -75,6 +81,51 @@ describe("Catalogue normalization & URL security utilities", () => {
     ).toBe(true);
     expect(
       validateAllowedDownloadUrl("https://objects.githubusercontent.com/release/app-release.apk").valid
+    ).toBe(true);
+  });
+
+  it("validates feedback requests, broken stream reports, moderation updates, and promo banners", () => {
+    expect(
+      UserRequestInputSchema.safeParse({
+        kind: "request",
+        title: "Dune Part Two",
+        mediaType: "movie",
+        language: "English"
+      }).success
+    ).toBe(true);
+    expect(UserRequestInputSchema.safeParse({ kind: "request", title: "A" }).success).toBe(false);
+
+    expect(
+      StreamReportInputSchema.safeParse({
+        kind: "report",
+        contentUrl: "https://movielinkbd.tv/movie/sample",
+        title: "Sample",
+        server: "FastCDN",
+        reason: "Video won't load"
+      }).success
+    ).toBe(true);
+
+    expect(
+      FeedbackModerationSchema.safeParse({
+        kind: "report",
+        id: "rep1",
+        status: "resolved",
+        adminNote: "Server replaced"
+      }).success
+    ).toBe(true);
+
+    expect(
+      AppConfigPatchSchema.safeParse({
+        promoBanner: {
+          enabled: true,
+          eyebrow: "Spotlight",
+          title: "Weekend VIP Offer",
+          subtitle: "Unlock all 4K series",
+          ctaLabel: "Upgrade",
+          ctaHref: "/vip",
+          imageUrl: ""
+        }
+      }).success
     ).toBe(true);
   });
 });

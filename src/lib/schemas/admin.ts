@@ -94,7 +94,43 @@ export const AppConfigPatchSchema = z.object({
       vipSubscriptionsEnabled: z.boolean().optional(),
       googleSignInEnabled: z.boolean().optional()
     })
+    .optional(),
+  promoBanner: z
+    .object({
+      enabled: z.boolean().default(false),
+      eyebrow: z.string().trim().max(40).default("Featured Spotlight"),
+      title: z.string().trim().max(120).default(""),
+      subtitle: z.string().trim().max(240).default(""),
+      ctaLabel: z.string().trim().max(40).default("Explore Now"),
+      ctaHref: z.string().trim().max(300).default("/vip"),
+      imageUrl: z.string().trim().max(1000).default("")
+    })
     .optional()
+});
+
+export const UserRequestInputSchema = z.object({
+  kind: z.literal("request"),
+  title: z.string().trim().min(2).max(160),
+  mediaType: z.enum(["movie", "series", "natok", "anime"]).default("movie"),
+  language: z.string().trim().max(60).optional().default(""),
+  notes: z.string().trim().max(500).optional().default("")
+});
+
+export const StreamReportInputSchema = z.object({
+  kind: z.literal("report"),
+  contentUrl: z.string().trim().url().max(1000),
+  title: z.string().trim().min(1).max(200),
+  episodeId: z.string().trim().max(60).optional().default("0"),
+  server: z.string().trim().max(120).optional().default(""),
+  streamUrl: z.string().trim().max(1000).optional().default(""),
+  reason: z.string().trim().min(2).max(300)
+});
+
+export const FeedbackModerationSchema = z.object({
+  kind: z.enum(["request", "report"]),
+  id: z.string().trim().min(1).max(120),
+  status: z.enum(["pending", "in_progress", "resolved", "rejected"]),
+  adminNote: z.string().trim().max(400).optional().default("")
 });
 
 export const CatalogueOverrideInputSchema = z.object({

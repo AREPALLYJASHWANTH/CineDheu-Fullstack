@@ -24,11 +24,12 @@ export async function GET(request: NextRequest) {
   }
 
   const nowMs = Date.now();
-  const [membersSnap, paymentsSnap, auditSnap, plansSnap] = await Promise.all([
+  const [membersSnap, paymentsSnap, auditSnap, plansSnap, usersSnap] = await Promise.all([
     db.collection("vipMemberships").limit(500).get(),
     db.collection("vipPayments").limit(500).get(),
     db.collection("vipAudit").orderBy("createdAt", "desc").limit(50).get().catch(() => db.collection("vipAudit").limit(50).get()),
-    db.collection("vipPlans").limit(30).get()
+    db.collection("vipPlans").limit(30).get(),
+    db.collection("users").limit(500).get()
   ]);
 
   const memberships = membersSnap.docs.map((d) => normalizeMembershipDoc(d.id, d.data()));
@@ -38,11 +39,21 @@ export async function GET(request: NextRequest) {
   let revoked = 0;
   let paidCount = 0;
   let adminGrantCount = 0;
+  let expiringSoonCount = 0;
+  const planCounts: Record<string, number> = {};
+  const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
 
   for (const m of memberships) {
     const ev = evaluateMembershipStatus([m], nowMs);
-    if (ev.effectiveStatus === "active") active++;
-    else if (ev.effectiveStatus === "expired") expired++;
+    if (ev.effectiveStatus === "active") {
+      active++;
+      const expMs = Date.parse(m.expiresAt || "");
+      if (Number.isFinite(expMs) && expMs - nowMs <= sevenDaysMs) {
+        expiringSoonCount++;
+      }
+      const pName = m.planName || m.planId || "VIP";
+      planCounts[pName] = (planCounts[pName] || 0) + 1;
+    } else if (ev.effectiveStatus === "expired") expired++;
     else if (ev.effectiveStatus === "suspended") suspended++;
     else if (ev.effectiveStatus === "revoked") revoked++;
 
@@ -86,8 +97,14 @@ export async function GET(request: NextRequest) {
       revoked,
       paidCount,
       adminGrantCount,
+      expiringSoonCount,
+      totalUsersCount: usersSnap.size,
+      conversionPct: usersSnap.size > 0 ? Math.round((active / usersSnap.size) * 100) : 0,
       plansCount: plansSnap.size
     },
+    planBreakdown: Object.entries(planCounts)
+      .map(([planName, count]) => ({ planName, count }))
+      .sort((a, b) => b.count - a.count),
     verifiedRevenueByCurrency,
     paymentStatusCounts,
     recentAudit,

@@ -537,13 +537,17 @@ export default function AdminVipPage() {
             <Card className="p-4">
               <p className="text-xs text-[#A1A1AA]">Active VIPs</p>
               <p className="mt-1 text-2xl font-extrabold text-[#FBBF24]">{overview.counts?.active ?? 0}</p>
+              <p className="mt-0.5 text-[10px] text-[#71717A]">
+                {overview.counts?.conversionPct ?? 0}% of {overview.counts?.totalUsersCount ?? 0} users
+              </p>
             </Card>
             <Card className="p-4">
-              <p className="text-xs text-[#A1A1AA]">Expired / Suspended / Revoked</p>
+              <p className="text-xs text-[#A1A1AA]">Expiring ≤7d / Inactive</p>
               <p className="mt-1 text-2xl font-extrabold text-white">
-                {(overview.counts?.expired ?? 0) +
-                  (overview.counts?.suspended ?? 0) +
-                  (overview.counts?.revoked ?? 0)}
+                {overview.counts?.expiringSoonCount ?? 0}{" "}
+                <span className="text-sm font-semibold text-[#71717A]">
+                  / {(overview.counts?.expired ?? 0) + (overview.counts?.suspended ?? 0) + (overview.counts?.revoked ?? 0)}
+                </span>
               </p>
             </Card>
             <Card className="p-4">
@@ -555,6 +559,33 @@ export default function AdminVipPage() {
               <p className="mt-1 text-2xl font-extrabold text-white">{overview.counts?.plansCount ?? 0}</p>
             </Card>
           </div>
+
+          {Array.isArray(overview.planBreakdown) && overview.planBreakdown.length > 0 && (
+            <Card className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-bold text-white">Active Subscription Breakdown by Plan</h2>
+                <span className="text-[11px] text-[#71717A]">
+                  Paid: {overview.counts?.paidCount ?? 0} · Admin Grants: {overview.counts?.adminGrantCount ?? 0}
+                </span>
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {overview.planBreakdown.map((pb: { planName: string; count: number }) => {
+                  const pct = overview.counts?.active ? Math.round((pb.count / overview.counts.active) * 100) : 0;
+                  return (
+                    <div key={pb.planName} className="rounded-xl border border-white/10 bg-[#0A0A0D] p-3 text-xs">
+                      <div className="flex items-center justify-between">
+                        <strong className="truncate text-white">{pb.planName}</strong>
+                        <span className="font-bold text-[#FBBF24]">{pb.count} ({pct}%)</span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                        <div className="h-full bg-[#FBBF24]" style={{ width: `${Math.max(4, pct)}%` }} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+          )}
 
           <div className="grid min-w-0 gap-4 lg:grid-cols-2">
             <Card className="min-w-0 space-y-3">

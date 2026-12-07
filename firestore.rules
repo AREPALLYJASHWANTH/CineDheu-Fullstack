@@ -243,6 +243,16 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    match /contentRequests/{requestId} {
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == uid());
+      allow write: if isAdmin();
+    }
+
+    match /streamReports/{reportId} {
+      allow read: if isAdmin();
+      allow write: if isAdmin();
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

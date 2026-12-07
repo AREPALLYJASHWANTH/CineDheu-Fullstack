@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Activity, Copy, ExternalLink, RefreshCw, Server } from "lucide-react";
+import { Activity, Copy, ExternalLink, EyeOff, RefreshCw, Server } from "lucide-react";
 import { useAuth } from "@/lib/client/auth-context";
 import type { CatalogueItem, EpisodesResponse, StreamsResponse } from "@/lib/schemas/catalogue";
 import { fetchEpisodesWithFallback, fetchHomeWithFallback, fetchStreamsWithFallback } from "@/lib/client/catalogue-fetch";
@@ -17,6 +17,8 @@ export default function AdminStreamsPage() {
   const [streams, setStreams] = useState<StreamsResponse | null>(null);
   const [probeResults, setProbeResults] = useState<Record<string, any>>({});
   const [probing, setProbing] = useState<string | null>(null);
+  const [probingAll, setProbingAll] = useState(false);
+  const [disabledServers, setDisabledServers] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -44,6 +46,7 @@ export default function AdminStreamsPage() {
   const inspectTitle = async (item: CatalogueItem, epId?: string) => {
     setSelected(item);
     setProbeResults({});
+    setDisabledServers([]);
     try {
       const epJson = await fetchEpisodesWithFallback(authFetch, item.link).catch(() => null);
       setEpisodes(epJson);
@@ -75,6 +78,39 @@ export default function AdminStreamsPage() {
       toast.error("Probe request failed.");
     } finally {
       setProbing(null);
+    }
+  };
+
+  const probeAllSources = async () => {
+    const list = streams?.streams || [];
+    if (!list.length) return;
+    setProbingAll(true);
+    try {
+      await Promise.all(list.map((s) => runProbe(s.link)));
+      toast.success(`Completed health probe across ${list.length} stream(s)`);
+    } finally {
+      setProbingAll(false);
+    }
+  };
+
+  const toggleServerDisabled = async (serverName: string) => {
+    if (!selected) return;
+    const isDisabled = disabledServers.includes(serverName);
+    const next = isDisabled
+      ? disabledServers.filter((x) => x !== serverName)
+      : [...disabledServers, serverName];
+    try {
+      const res = await authFetch("/api/admin/streams/probe", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contentUrl: selected.link, disabledServers: next })
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error?.message || "Could not update server override.");
+      setDisabledServers(next);
+      toast.success(isDisabled ? `Server '${serverName}' re-enabled` : `Server '${serverName}' hidden for this title`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update server visibility.");
     }
   };
 
@@ -151,9 +187,16 @@ export default function AdminStreamsPage() {
           </Card>
 
           <Card className="min-w-0 space-y-3 lg:col-span-2">
-            <h2 className="flex items-center gap-2 font-display text-base font-bold text-white">
-              <Server className="h-4 w-4 text-[#E50936]" /> Stream Sources ({streams?.streams?.length || 0})
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 font-display text-base font-bold text-white">
+                <Server className="h-4 w-4 text-[#E50936]" /> Stream Sources ({streams?.streams?.length || 0})
+              </h2>
+              {Boolean(streams?.streams?.length) && (
+                <Button size="sm" variant="secondary" disabled={probingAll} onClick={probeAllSources}>
+                  <Activity className="h-3.5 w-3.5" /> {probingAll ? "Probing All…" : "Probe All Sources"}
+                </Button>
+              )}
+            </div>
             {!streams?.streams?.length ? (
               <p className="text-xs text-[#71717A]">No stream sources returned.</p>
             ) : (
@@ -169,9 +212,17 @@ export default function AdminStreamsPage() {
                             {[s.quality, s.language, s.type?.toUpperCase(), s.fileSize].filter(Boolean).join(" · ")}
                           </div>
                         </div>
-                        <div className="flex items-center gap-1.5">
-                          <Button size="sm" variant="secondary" disabled={probing === s.link} onClick={() => runProbe(s.link)}>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Button size="sm" variant="secondary" disabled={probing === s.link || probingAll} onClick={() => runProbe(s.link)}>
                             <Activity className="h-3.5 w-3.5" /> {probing === s.link ? "Probing…" : "Probe"}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant={disabledServers.includes(s.server) ? "danger" : "ghost"}
+                            onClick={() => toggleServerDisabled(s.server)}
+                            title={disabledServers.includes(s.server) ? "Re-enable server" : "Hide dead server"}
+                          >
+                            <EyeOff className="h-3.5 w-3.5" /> {disabledServers.includes(s.server) ? "Hidden" : "Hide"}
                           </Button>
                           <Button
                             size="sm"
