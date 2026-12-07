@@ -7,7 +7,7 @@ import { getToken } from "firebase/messaging";
 import { Bell, Check, Cloud, Copy, Crown, LayoutDashboard, Lock, LogOut, Send, Shield, User as UserIcon } from "lucide-react";
 import { useAuth } from "@/lib/client/auth-context";
 import { useLibrary } from "@/lib/client/library-store";
-import { getFirebaseClientMessaging, isVapidConfigured } from "@/lib/firebase/client";
+import { getFirebaseClientMessaging, getPublicVapidKey, isVapidConfigured } from "@/lib/firebase/client";
 import { Badge, Button, Card, VipBadge } from "@/components/shared/ui";
 import { toast } from "sonner";
 
@@ -75,7 +75,17 @@ export default function AccountPage() {
         toast.warning("Firebase Messaging is not supported in this browser.");
         return;
       }
-      const token = await getToken(messaging, { vapidKey: process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY });
+      const vapidKey = getPublicVapidKey();
+      const swReg =
+        "serviceWorker" in navigator
+          ? await navigator.serviceWorker
+              .register("/firebase-messaging-sw.js", { scope: "/firebase-cloud-messaging-push-scope" })
+              .catch(() => undefined)
+          : undefined;
+      const token = await getToken(messaging, {
+        vapidKey,
+        ...(swReg ? { serviceWorkerRegistration: swReg } : {})
+      });
       if (!token) {
         toast.error("Could not retrieve FCM token.");
         return;

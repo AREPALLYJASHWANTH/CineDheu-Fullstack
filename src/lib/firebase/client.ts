@@ -2,7 +2,7 @@ import { initializeApp, getApps, getApp, type FirebaseApp } from "firebase/app";
 import { getAuth, setPersistence, browserLocalPersistence, type Auth } from "firebase/auth";
 import { getFirestore, type Firestore } from "firebase/firestore";
 import { getMessaging, isSupported as isMessagingSupported, type Messaging } from "firebase/messaging";
-import { PUBLIC_FIREBASE_CONFIG } from "../constants";
+import { PUBLIC_FIREBASE_CONFIG, PUBLIC_FIREBASE_VAPID_KEY } from "../constants";
 
 let appInstance: FirebaseApp | null = null;
 let authInstance: Auth | null = null;
@@ -34,9 +34,13 @@ export function getFirebaseClientDb(): Firestore {
   return dbInstance;
 }
 
+export function getPublicVapidKey(): string {
+  return PUBLIC_FIREBASE_VAPID_KEY.trim();
+}
+
 export async function getFirebaseClientMessaging(): Promise<Messaging | null> {
   if (typeof window === "undefined") return null;
-  const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY;
+  const vapidKey = getPublicVapidKey();
   if (!vapidKey) return null;
   try {
     const supported = await isMessagingSupported();
@@ -48,5 +52,5 @@ export async function getFirebaseClientMessaging(): Promise<Messaging | null> {
 }
 
 export function isVapidConfigured(): boolean {
-  return Boolean(process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY?.trim());
+  return Boolean(getPublicVapidKey());
 }

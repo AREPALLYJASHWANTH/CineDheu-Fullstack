@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { PUBLIC_FIREBASE_VAPID_KEY } from "@/lib/constants";
 import {
   getFirebaseAdminStatus,
   getFirestoreDatabaseId,
@@ -96,5 +97,11 @@ describe("Firebase Admin credential parsing & configuration", () => {
 
     process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
     expect(getFirestoreDatabaseId()).toBe("(default)");
+  });
+
+  it("provides a valid uncompressed P-256 Web Push VAPID public key fallback", () => {
+    const raw = Buffer.from(PUBLIC_FIREBASE_VAPID_KEY.trim(), "base64url");
+    expect(raw.length).toBe(65);
+    expect(raw[0]).toBe(0x04);
   });
 });

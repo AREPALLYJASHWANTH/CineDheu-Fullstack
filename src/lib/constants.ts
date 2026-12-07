@@ -47,6 +47,10 @@ export const PUBLIC_FIREBASE_CONFIG = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "1:260244591514:web:2a59b0eaa89b973840a023"
 } as const;
 
+export const PUBLIC_FIREBASE_VAPID_KEY =
+  process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY ||
+  "BN7WZjS0o_iUscWypWvJIu-XtD1RW0NLwXAs_Pz-7LI9V7oEeTOtqiu_SgG0FHaagZd9CooJ61K0IWvpNpVbXwQ";
+
 export const SESSION_COOKIE_NAME = "cinedheu_session";
 export const CSRF_COOKIE_NAME = "cinedheu_csrf";
 
