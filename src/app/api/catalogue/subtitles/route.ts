@@ -44,13 +44,19 @@ export async function GET(request: NextRequest) {
     }
     const contentType = (res.headers.get("content-type") || "").toLowerCase();
     let text = await res.text();
-    const trimmed = text.trim();
+    const trimmed = text.replace(/^\uFEFF/, "").trim();
+    const bodyAfterHeader = trimmed.replace(/^WEBVTT[^\r\n]*[\r\n]*/i, "").trim();
     const looksLikeMarkupError =
       trimmed.startsWith("<?xml") ||
       trimmed.startsWith("<!doctype") ||
       trimmed.startsWith("<html") ||
       trimmed.startsWith("<Error") ||
       trimmed.startsWith("<error") ||
+      bodyAfterHeader.startsWith("<?xml") ||
+      bodyAfterHeader.startsWith("<!doctype") ||
+      bodyAfterHeader.startsWith("<html") ||
+      bodyAfterHeader.startsWith("<Error") ||
+      bodyAfterHeader.startsWith("<error") ||
       contentType.includes("xml") ||
       contentType.includes("text/html");
     if (!trimmed || trimmed.length < 4 || looksLikeMarkupError) {

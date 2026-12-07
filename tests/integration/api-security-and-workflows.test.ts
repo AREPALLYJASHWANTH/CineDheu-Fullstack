@@ -197,8 +197,8 @@ describe("Security boundaries, maintenance mode, and server route guards", () =>
     const origFetch = globalThis.fetch;
     globalThis.fetch = async () =>
       new Response(
-        '<?xml version="1.0" encoding="UTF-8"?><Error><Code>NoSuchKey</Code></Error>',
-        { status: 200, headers: { "Content-Type": "application/xml" } }
+        'WEBVTT\n\n<?xml version="1.0" encoding="UTF-8"?><Error><Code>NoSuchKey</Code></Error>',
+        { status: 200, headers: { "Content-Type": "image/jpeg" } }
       );
     try {
       const subRes = await getSubtitlesProxy(
