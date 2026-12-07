@@ -6,8 +6,11 @@ import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import { fsRestCreateDoc, fsRestPatchDoc } from "@/lib/firebase/firestore-rest";
 import { fetchHomeCatalogue } from "@/lib/api/catalogue";
 import { getPublicAppConfig, invalidateMaintenanceCache } from "@/services/maintenance";
+import { buildAdminDiscoveryRows } from "@/lib/admin/discovery-helpers";
 import type { HomeResponse } from "@/lib/schemas/catalogue";
 import { writeAdminAudit, writeAdminAuditViaRest } from "@/services/audit";
+
+export const dynamic = "force-dynamic";
 
 const SectionsPatchSchema = z.object({
   hiddenSections: z.array(z.string()).optional(),
@@ -21,28 +24,33 @@ export async function GET(request: NextRequest) {
 
   const [homeRes, cfg] = await Promise.all([
     fetchHomeCatalogue(null, false).catch(() => null),
-    getPublicAppConfig()
+    getPublicAppConfig(true)
   ]);
   const home = homeRes?.data as HomeResponse | null;
-  const hidden = new Set(cfg.hiddenSections);
-  const vipSet = new Set(cfg.vipCategories.map((c) => c.toLowerCase()));
-  const order = cfg.sectionOrder;
+  const rows = home
+    ? buildAdminDiscoveryRows({
+        kind: "section",
+        items: home.sections || [],
+        hidden: cfg.hiddenSections,
+        order: cfg.sectionOrder,
+        vipCategories: cfg.vipCategories
+      })
+    : [];
 
-  const sections = (home?.sections || [])
-    .map((s) => ({
-      id: s.id,
-      title: s.title,
-      count: s.items.length,
-      visible: !hidden.has(s.id),
-      vipOnly: vipSet.has(s.id.toLowerCase()) || vipSet.has(s.title.toLowerCase())
-    }))
-    .sort((a, b) => {
-      const ai = order.indexOf(a.id);
-      const bi = order.indexOf(b.id);
-      return (ai < 0 ? 9999 : ai) - (bi < 0 ? 9999 : bi);
-    });
-
-  return NextResponse.json({ sections, vipCategories: cfg.vipCategories });
+  return NextResponse.json({
+    sections: rows.map((r) => ({
+      id: r.id || r.name,
+      title: r.name,
+      count: r.count || 0,
+      visible: r.visible,
+      vipOnly: r.vipOnly
+    })),
+    vipCategories: cfg.vipCategories,
+    rules: {
+      hiddenSections: cfg.hiddenSections,
+      sectionOrder: cfg.sectionOrder
+    }
+  });
 }
 
 export async function PATCH(request: NextRequest) {
@@ -61,7 +69,7 @@ export async function PATCH(request: NextRequest) {
     return jsonError("VALIDATION_ERROR", "Invalid sections payload.", 422);
   }
 
-  const cfg = await getPublicAppConfig();
+  const cfg = await getPublicAppConfig(true);
   if (!isFirebaseAdminConfigured()) {
     if (!authRes.actor.bearerToken) {
       return jsonError("FIREBASE_ADMIN_NOT_CONFIGURED", "Firebase Admin SDK is required.", 503);

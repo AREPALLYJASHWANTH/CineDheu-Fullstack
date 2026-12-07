@@ -4,7 +4,8 @@ import React, { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Check, Crown, RefreshCw } from "lucide-react";
 import { useAuth } from "@/lib/client/auth-context";
 import { fetchHomeWithFallback } from "@/lib/client/catalogue-fetch";
-import { Button, Card, ErrorBanner } from "@/components/shared/ui";
+import { buildAdminDiscoveryRows } from "@/lib/admin/discovery-helpers";
+import { Badge, Button, Card, ErrorBanner } from "@/components/shared/ui";
 import { toast } from "sonner";
 
 interface SectionRow {
@@ -33,17 +34,22 @@ export default function AdminSectionsPage() {
       let secs: SectionRow[] = json.sections || [];
       const vipList: string[] = json.vipCategories || [];
       if (!secs.length) {
-        const home = await fetchHomeWithFallback(null).catch(() => null);
-        if (home) {
-          const vipSet = new Set(vipList.map((c) => c.toLowerCase()));
-          secs = home.sections.map((s) => ({
-            id: s.id,
-            title: s.title,
-            count: s.items.length,
-            visible: s.accessLevel !== undefined ? true : true,
-            vipOnly: vipSet.has(s.title.toLowerCase()) || vipSet.has(s.id.toLowerCase())
-          }));
-        }
+        const home = await fetchHomeWithFallback(null, { raw: true }).catch(() => null);
+        const rules = json.rules || {};
+        const merged = buildAdminDiscoveryRows({
+          kind: "section",
+          items: home?.sections || [],
+          hidden: rules.hiddenSections || [],
+          order: rules.sectionOrder || [],
+          vipCategories: vipList
+        });
+        secs = merged.map((r) => ({
+          id: r.id || r.name,
+          title: r.name,
+          count: r.count || 0,
+          visible: r.visible,
+          vipOnly: r.vipOnly
+        }));
       }
       setSections(secs);
       setVipCats(vipList);
@@ -116,7 +122,10 @@ export default function AdminSectionsPage() {
         {sections.map((s, idx) => (
           <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs">
             <div>
-              <strong className="text-white">{s.title}</strong>
+              <div className="flex items-center gap-2">
+                <strong className={s.visible ? "text-white" : "line-through text-[#A1A1AA]"}>{s.title}</strong>
+                {!s.visible && <Badge tone="red">Hidden</Badge>}
+              </div>
               <div className="text-[11px] text-[#71717A]">{s.count} titles · {s.id}</div>
             </div>
             <div className="flex items-center gap-2">

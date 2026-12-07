@@ -90,7 +90,7 @@ export function DheuAiWidget() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Ask Dheu AI"
-        className="focus-ring fixed bottom-20 right-4 z-40 inline-flex items-center gap-2 rounded-full border border-[#E50936]/40 bg-gradient-to-r from-[#E50936] to-[#B3062A] px-4 py-2.5 text-xs font-bold text-white shadow-2xl shadow-[#E50936]/30 transition-transform hover:scale-105 md:bottom-6 md:right-6"
+        className="focus-ring fixed bottom-24 right-4 z-40 inline-flex items-center gap-2 rounded-full border border-[#E50936]/40 bg-gradient-to-r from-[#E50936] to-[#B3062A] px-4 py-2.5 text-xs font-bold text-white shadow-2xl shadow-[#E50936]/30 transition-transform hover:scale-105 md:bottom-6 md:right-6"
       >
         <Sparkles className="h-4 w-4" />
         <span>Dheu AI</span>

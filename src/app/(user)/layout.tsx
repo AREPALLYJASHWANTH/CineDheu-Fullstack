@@ -336,7 +336,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
         </div>
       </header>
 
-      <main id="main-content" className="mx-auto w-full max-w-[1560px] flex-1 px-4 pb-24 pt-5 md:px-6 md:pb-12">
+      <main id="main-content" className="mx-auto w-full max-w-[1560px] flex-1 px-4 pb-28 pt-5 md:px-6 md:pb-12">
         {children}
       </main>
 
@@ -354,33 +354,45 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
         </div>
       </footer>
 
-      <nav
-        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-white/10 bg-[#08090D]/95 py-1.5 backdrop-blur-xl md:hidden"
-        aria-label="Mobile navigation"
+      <div
+        className="pointer-events-none fixed inset-x-0 bottom-3 z-30 flex justify-center px-3 md:hidden"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
-        {[
-          { href: "/", label: "Home", icon: Home },
-          { href: "/browse", label: "Browse", icon: Compass },
-          { href: "/search", label: "Search", icon: Search },
-          { href: "/watchlist", label: "Library", icon: Bookmark },
-          { href: "/vip", label: "VIP", icon: Crown }
-        ].map((item) => {
-          const active = pathname === item.href;
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold ${
-                active ? "text-[#FF2D55]" : item.href === "/vip" ? "text-[#FBBF24]" : "text-[#71717A]"
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              <span>{item.label}</span>
-            </Link>
-          );
-        })}
-      </nav>
+        <nav
+          className="pointer-events-auto grid w-full max-w-md grid-cols-5 items-center gap-1 rounded-2xl border border-white/15 bg-[#0D0F17]/85 p-1.5 shadow-[0_16px_44px_rgba(0,0,0,0.88)] ring-1 ring-white/5 backdrop-blur-xl"
+          aria-label="Mobile navigation"
+        >
+          {[
+            { href: "/", label: "Home", icon: Home },
+            { href: "/browse", label: "Browse", icon: Compass },
+            { href: "/search", label: "Search", icon: Search },
+            { href: "/watchlist", label: "Library", icon: Bookmark },
+            { href: "/vip", label: "VIP", icon: Crown }
+          ].map((item) => {
+            const active = pathname === item.href;
+            const isVipLink = item.href === "/vip";
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`focus-ring flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition-all duration-200 ${
+                  active
+                    ? isVipLink
+                      ? "bg-[#FBBF24]/15 text-[#FBBF24] ring-1 ring-[#FBBF24]/35"
+                      : "bg-[#E50936]/18 text-[#FF4769] ring-1 ring-[#E50936]/35"
+                    : isVipLink
+                      ? "text-[#FBBF24]/85 hover:bg-white/5 hover:text-[#FBBF24]"
+                      : "text-[#A1A1AA] hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
     </div>
   );
 }

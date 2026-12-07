@@ -53,7 +53,7 @@ export default function AdminCataloguePage() {
 
       let sourceItems = (json.items || []) as CatalogueItem[];
       if (!sourceItems.length) {
-        const home = await fetchHomeWithFallback(null).catch(() => null);
+        const home = await fetchHomeWithFallback(null, { raw: true }).catch(() => null);
         if (home) sourceItems = dedupeByLink(home.sections.flatMap((s) => s.items));
       }
 

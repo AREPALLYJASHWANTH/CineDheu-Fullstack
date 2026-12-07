@@ -30,7 +30,7 @@ export function PosterCard({
   const quality = shortQuality(item.quality);
 
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#11131A] transition-transform duration-200 hover:-translate-y-0.5 hover:border-white/25">
+    <article className="group relative flex flex-col overflow-hidden rounded-xl border border-white/10 bg-[#12141E] transition-all duration-300 hover:-translate-y-1 hover:border-white/30 hover:shadow-[0_14px_34px_rgba(0,0,0,0.85)]">
       <div className="relative aspect-[2/3] w-full overflow-hidden bg-[#181B25]">
         <Link href={detailsUrl} aria-label={item.title} className="block h-full w-full">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -39,9 +39,9 @@ export function PosterCard({
             alt={cleanDisplayTitle(item.title)}
             loading="lazy"
             onError={() => setImgSrc(FALLBACK_POSTER)}
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08090D] via-transparent to-black/30 opacity-90" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08090D] via-[#08090D]/20 to-black/30 opacity-95" />
         </Link>
 
         {/* Top badges */}

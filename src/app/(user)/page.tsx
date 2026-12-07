@@ -1,15 +1,15 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, ChevronLeft, ChevronRight, Compass, Crown, Info, Play, Sparkles, Star, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Compass, Crown, Info, Play, Sparkles, Star, X } from "lucide-react";
 import type { CatalogueItem, HomeResponse } from "@/lib/schemas/catalogue";
 import { useAuth } from "@/lib/client/auth-context";
 import { fetchHomeWithFallback } from "@/lib/client/catalogue-fetch";
 import { useLibrary } from "@/lib/client/library-store";
 import { cleanDisplayTitle, isAdultCatalogueItem, isSeriesType, mediaTypeLabel, shortQuality } from "@/lib/utils";
-import { PosterRow } from "@/components/shared/poster-row";
+import { HorizontalSliderRail, PosterRow } from "@/components/shared/poster-row";
 import { Button, ErrorBanner, SkeletonCard } from "@/components/shared/ui";
 
 function OttLogoThumb({ name, logoUrl }: { name: string; logoUrl: string }) {
@@ -38,6 +38,7 @@ export default function HomePage() {
   const [heroIndex, setHeroIndex] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
   const [showWelcomeBar, setShowWelcomeBar] = useState(false);
+  const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
     if (!user && typeof window !== "undefined") {
@@ -140,112 +141,166 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* Hero Carousel */}
+      {/* Netflix-Style Hero Billboard Slider */}
       {activeHero && (
         <section
           aria-label="Featured titles"
           onMouseEnter={() => setHeroPaused(true)}
           onMouseLeave={() => setHeroPaused(false)}
-          className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#11131A] shadow-2xl"
+          onTouchStart={(e) => {
+            touchStartX.current = e.touches[0]?.clientX ?? null;
+          }}
+          onTouchEnd={(e) => {
+            if (touchStartX.current === null || heroPool.length <= 1) return;
+            const dx = (e.changedTouches[0]?.clientX ?? 0) - touchStartX.current;
+            touchStartX.current = null;
+            if (Math.abs(dx) >= 40) {
+              setHeroIndex((i) => (dx < 0 ? (i + 1) % heroPool.length : (i - 1 + heroPool.length) % heroPool.length));
+            }
+          }}
+          className="group/hero relative overflow-hidden rounded-2xl border border-white/15 bg-[#0C0D14] shadow-[0_24px_60px_rgba(0,0,0,0.8)] md:rounded-3xl"
         >
-          <div className="relative min-h-[340px] md:min-h-[430px]">
+          <div className="relative min-h-[380px] sm:min-h-[420px] md:min-h-[480px]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
+              key={activeHero.link}
               src={activeHero.backdrop || activeHero.image}
               alt={cleanDisplayTitle(activeHero.title)}
-              className="absolute inset-0 h-full w-full object-cover opacity-55"
+              className="absolute inset-0 h-full w-full object-cover object-top opacity-65 transition-all duration-700 md:group-hover/hero:scale-[1.02]"
             />
             <div className="absolute inset-0 bg-gradient-to-r from-[#08090D] via-[#08090D]/80 to-transparent" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#08090D] via-transparent to-black/30" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#08090D] via-[#08090D]/40 to-black/30" />
 
-            <div className="relative z-10 flex min-h-[340px] max-w-2xl flex-col justify-end p-6 md:min-h-[430px] md:p-10">
-              <div className="mb-2 flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E50936]/20 px-2.5 py-0.5 text-[11px] font-bold text-[#FF6B86]">
-                  Featured
-                </span>
-                {activeHero.accessLevel === "vip_only" && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#FBBF24] px-2.5 py-0.5 text-[11px] font-extrabold text-black">
-                    <Crown className="h-3 w-3" /> VIP Only
-                  </span>
-                )}
-                {activeHero.quality && (
-                  <span className="rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-bold text-white">
-                    {shortQuality(activeHero.quality)}
-                  </span>
-                )}
-                {activeHero.type && (
-                  <span className="rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-[#A1A1AA]">
-                    {mediaTypeLabel(activeHero.type)}
-                  </span>
-                )}
-                {activeHero.rating && (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-black/50 px-2 py-0.5 text-[11px] font-bold text-[#FBBF24]">
-                    <Star className="h-3 w-3 fill-current" /> {activeHero.rating}
-                  </span>
-                )}
-              </div>
-
-              <h1 className="font-display text-2xl font-extrabold leading-tight text-white md:text-4xl">
-                {cleanDisplayTitle(activeHero.title)}
-              </h1>
-              <p className="mt-2 line-clamp-2 text-xs text-[#A1A1AA] md:text-sm">
-                {activeHero.synopsis || activeHero.uploadTime || "Stream on CineDheu."}
-              </p>
-
-              <div className="mt-5 flex flex-wrap items-center gap-3">
-                <Link
-                  href={
-                    isSeriesType(activeHero.type)
-                      ? `/details?url=${encodeURIComponent(activeHero.link)}`
-                      : `/watch?url=${encodeURIComponent(activeHero.link)}&title=${encodeURIComponent(activeHero.title)}`
-                  }
-                >
-                  <Button size="lg">
-                    <Play className="h-4 w-4 fill-current" />
-                    {isSeriesType(activeHero.type) ? "View Episodes" : "Play Now"}
-                  </Button>
-                </Link>
-                <Link href={`/details?url=${encodeURIComponent(activeHero.link)}`}>
-                  <Button variant="secondary" size="lg">
-                    <Info className="h-4 w-4" /> More Info
-                  </Button>
-                </Link>
-              </div>
-            </div>
-
+            {/* Desktop hover edge chevrons */}
             {heroPool.length > 1 && (
-              <div className="absolute bottom-5 right-5 z-20 flex items-center gap-2">
+              <>
                 <button
                   type="button"
                   aria-label="Previous slide"
                   onClick={() => setHeroIndex((i) => (i - 1 + heroPool.length) % heroPool.length)}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white hover:bg-black/85"
+                  className="focus-ring absolute left-3 top-1/2 z-20 hidden h-11 w-10 -translate-y-1/2 items-center justify-center rounded-xl border border-white/15 bg-black/55 text-white opacity-0 backdrop-blur-md transition-all hover:border-[#E50936] hover:bg-[#E50936] md:flex md:group-hover/hero:opacity-100"
                 >
-                  <ChevronLeft className="h-4 w-4" />
+                  <ChevronLeft className="h-5 w-5" />
                 </button>
-                <div className="flex items-center gap-1.5">
-                  {heroPool.map((item, idx) => (
-                    <button
-                      key={item.link}
-                      type="button"
-                      aria-label={`Slide ${idx + 1}`}
-                      onClick={() => setHeroIndex(idx)}
-                      className={`h-2 rounded-full transition-all ${
-                        idx === heroIndex ? "w-6 bg-[#E50936]" : "w-2 bg-white/40 hover:bg-white/70"
-                      }`}
-                    />
-                  ))}
-                </div>
                 <button
                   type="button"
                   aria-label="Next slide"
                   onClick={() => setHeroIndex((i) => (i + 1) % heroPool.length)}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/60 text-white hover:bg-black/85"
+                  className="focus-ring absolute right-3 top-1/2 z-20 hidden h-11 w-10 -translate-y-1/2 items-center justify-center rounded-xl border border-white/15 bg-black/55 text-white opacity-0 backdrop-blur-md transition-all hover:border-[#E50936] hover:bg-[#E50936] md:flex md:group-hover/hero:opacity-100"
                 >
-                  <ChevronRight className="h-4 w-4" />
+                  <ChevronRight className="h-5 w-5" />
                 </button>
-              </div>
+              </>
             )}
+
+            <div className="relative z-10 flex min-h-[380px] flex-col justify-end p-5 sm:min-h-[420px] sm:p-7 md:min-h-[480px] md:px-14 md:pb-8 md:pt-12">
+              <div className="max-w-2xl">
+                <div className="mb-2.5 flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-[#E50936] px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-white shadow">
+                    N · {isSeriesType(activeHero.type) ? "Series" : "Featured"}
+                  </span>
+                  {activeHero.accessLevel === "vip_only" && (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-[#FBBF24] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-black">
+                      <Crown className="h-3 w-3" /> VIP
+                    </span>
+                  )}
+                  {activeHero.quality && (
+                    <span className="rounded-md border border-white/15 bg-black/50 px-2 py-0.5 text-[11px] font-bold text-white backdrop-blur-sm">
+                      {shortQuality(activeHero.quality)}
+                    </span>
+                  )}
+                  {activeHero.type && (
+                    <span className="rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-[#D4D4D8]">
+                      {mediaTypeLabel(activeHero.type)}
+                    </span>
+                  )}
+                  {activeHero.rating && (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-black/60 px-2 py-0.5 text-[11px] font-bold text-[#FBBF24]">
+                      <Star className="h-3 w-3 fill-current" /> {activeHero.rating}
+                    </span>
+                  )}
+                </div>
+
+                <h1 className="font-display text-2xl font-black leading-tight tracking-tight text-white sm:text-3xl md:text-5xl">
+                  {cleanDisplayTitle(activeHero.title)}
+                </h1>
+                <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#D4D4D8] md:text-sm">
+                  {activeHero.synopsis || activeHero.uploadTime || "Stream in HD on CineDheu."}
+                </p>
+
+                <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                  <Link
+                    href={
+                      isSeriesType(activeHero.type)
+                        ? `/details?url=${encodeURIComponent(activeHero.link)}`
+                        : `/watch?url=${encodeURIComponent(activeHero.link)}&title=${encodeURIComponent(activeHero.title)}`
+                    }
+                  >
+                    <button
+                      type="button"
+                      className="focus-ring inline-flex h-10 items-center gap-2 rounded-xl bg-white px-5 text-sm font-extrabold text-black shadow-xl transition-transform hover:scale-[1.02] hover:bg-white/90 sm:h-11"
+                    >
+                      <Play className="h-4 w-4 fill-current" />
+                      {isSeriesType(activeHero.type) ? "View Episodes" : "Play Now"}
+                    </button>
+                  </Link>
+                  <Link href={`/details?url=${encodeURIComponent(activeHero.link)}`}>
+                    <button
+                      type="button"
+                      className="focus-ring inline-flex h-10 items-center gap-2 rounded-xl border border-white/20 bg-white/15 px-4 text-sm font-bold text-white backdrop-blur-md transition-colors hover:bg-white/25 sm:h-11"
+                    >
+                      <Info className="h-4 w-4" /> More Info
+                    </button>
+                  </Link>
+                </div>
+              </div>
+
+              {/* Dedicated non-overlapping Netflix-style bottom slider controls */}
+              {heroPool.length > 1 && (
+                <div className="mt-5 flex items-center justify-between gap-3 border-t border-white/10 pt-3">
+                  <div className="flex flex-1 items-center gap-1.5" role="tablist" aria-label="Featured slides">
+                    {heroPool.map((item, idx) => {
+                      const activeSlide = idx === heroIndex % heroPool.length;
+                      return (
+                        <button
+                          key={item.link}
+                          type="button"
+                          role="tab"
+                          aria-selected={activeSlide}
+                          aria-label={`Slide ${idx + 1}`}
+                          onClick={() => setHeroIndex(idx)}
+                          className={`h-1 rounded-full transition-all duration-300 ${
+                            activeSlide ? "w-9 bg-[#E50936]" : "w-4 bg-white/30 hover:bg-white/60"
+                          }`}
+                        />
+                      );
+                    })}
+                    <span className="ml-2 text-[11px] font-semibold tabular-nums text-[#A1A1AA]">
+                      {(heroIndex % heroPool.length) + 1} / {heroPool.length}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      aria-label="Previous slide"
+                      onClick={() => setHeroIndex((i) => (i - 1 + heroPool.length) % heroPool.length)}
+                      className="focus-ring flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/65 text-white backdrop-blur-sm transition-colors hover:border-[#E50936] hover:bg-[#E50936]"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Next slide"
+                      onClick={() => setHeroIndex((i) => (i + 1) % heroPool.length)}
+                      className="focus-ring flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/65 text-white backdrop-blur-sm transition-colors hover:border-[#E50936] hover:bg-[#E50936]"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </section>
       )}
@@ -283,92 +338,90 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* OTT Universe */}
+      {/* OTT Platforms Slider */}
       {data?.ottPlatforms && data.ottPlatforms.length > 0 && (
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-lg font-bold text-white">OTT Platforms</h2>
-            <Link href="/browse" className="inline-flex items-center gap-1 text-xs font-semibold text-[#A1A1AA] hover:text-white">
-              Browse all <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-          <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
-            {data.ottPlatforms.map((ott) => (
-              <Link
-                key={ott.slug}
-                href={`/browse?ott=${encodeURIComponent(ott.slug)}&title=${encodeURIComponent(ott.name)}`}
-                className="relative flex w-36 flex-none items-center gap-2.5 rounded-2xl border border-white/10 bg-[#11131A] p-3 hover:border-white/25"
-              >
-                <OttLogoThumb name={ott.name} logoUrl={ott.logoUrl} />
-                <div className="min-w-0">
-                  <div className="truncate text-xs font-bold text-white">{ott.name}</div>
-                  {ott.accessLevel === "vip_only" && (
-                    <span className="text-[10px] font-bold text-[#FBBF24]">VIP</span>
+        <HorizontalSliderRail
+          title="OTT Platforms"
+          count={data.ottPlatforms.length}
+          seeAllHref="/browse"
+          seeAllLabel="Browse all"
+        >
+          {data.ottPlatforms.map((ott) => (
+            <Link
+              key={ott.slug}
+              href={`/browse?ott=${encodeURIComponent(ott.slug)}&title=${encodeURIComponent(ott.name)}`}
+              className="group relative flex w-40 flex-none snap-start items-center gap-3 rounded-xl border border-white/10 bg-gradient-to-br from-[#141724] to-[#0E1018] p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#E50936]/55 hover:shadow-[0_10px_24px_rgba(229,9,54,0.18)]"
+            >
+              <OttLogoThumb name={ott.name} logoUrl={ott.logoUrl} />
+              <div className="min-w-0">
+                <div className="truncate text-xs font-bold text-white group-hover:text-white">{ott.name}</div>
+                <div className="text-[10px] text-[#71717A]">
+                  {ott.accessLevel === "vip_only" ? (
+                    <span className="font-bold text-[#FBBF24]">VIP Exclusive</span>
+                  ) : (
+                    "Browse titles"
                   )}
                 </div>
-              </Link>
-            ))}
-          </div>
-        </section>
+              </div>
+            </Link>
+          ))}
+        </HorizontalSliderRail>
       )}
 
-      {/* Continue Watching */}
+      {/* Continue Watching Slider */}
       {continueWatching.length > 0 && (
-        <section className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-lg font-bold text-white">Continue Watching</h2>
-            <Link href="/history" className="inline-flex items-center gap-1 text-xs font-semibold text-[#A1A1AA] hover:text-white">
-              View history <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-          <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
-            {continueWatching.map((p) => {
-              const pct = Math.min(100, Math.round((p.positionMs / Math.max(1, p.durationMs)) * 100));
-              return (
-                <div
-                  key={p.progressKey}
-                  className="group relative w-64 flex-none overflow-hidden rounded-2xl border border-white/10 bg-[#11131A]"
+        <HorizontalSliderRail
+          title="Continue Watching"
+          count={continueWatching.length}
+          seeAllHref="/history"
+          seeAllLabel="View history"
+        >
+          {continueWatching.map((p) => {
+            const pct = Math.min(100, Math.round((p.positionMs / Math.max(1, p.durationMs)) * 100));
+            return (
+              <div
+                key={p.progressKey}
+                className="group relative w-64 flex-none snap-start overflow-hidden rounded-xl border border-white/10 bg-[#12141E] transition-all duration-300 hover:-translate-y-1 hover:border-white/30 hover:shadow-[0_14px_30px_rgba(0,0,0,0.85)] sm:w-72"
+              >
+                <Link
+                  href={`/watch?url=${encodeURIComponent(p.contentUrl)}${p.episodeId ? `&ep=${encodeURIComponent(p.episodeId)}` : ""}&title=${encodeURIComponent(p.title)}`}
+                  className="block"
                 >
-                  <Link
-                    href={`/watch?url=${encodeURIComponent(p.contentUrl)}${p.episodeId ? `&ep=${encodeURIComponent(p.episodeId)}` : ""}&title=${encodeURIComponent(p.title)}`}
-                    className="block"
-                  >
-                    <div className="relative aspect-video w-full bg-[#181B25]">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={p.backdropUrl || p.posterUrl}
-                        alt={p.title}
-                        className="h-full w-full object-cover opacity-80 transition-opacity group-hover:opacity-100"
-                      />
-                      <div className="absolute inset-0 flex items-center justify-center bg-black/25">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#E50936] text-white shadow-lg">
-                          <Play className="h-4 w-4 fill-current" />
-                        </span>
-                      </div>
-                      <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/20">
-                        <div className="h-full bg-[#E50936]" style={{ width: `${pct}%` }} />
-                      </div>
+                  <div className="relative aspect-video w-full bg-[#181B25]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={p.backdropUrl || p.posterUrl}
+                      alt={p.title}
+                      className="h-full w-full object-cover opacity-85 transition-transform duration-500 group-hover:scale-105 group-hover:opacity-100"
+                    />
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/30">
+                      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-black shadow-xl transition-transform group-hover:scale-110">
+                        <Play className="h-4 w-4 fill-current" />
+                      </span>
                     </div>
-                    <div className="p-3">
-                      <div className="truncate text-xs font-bold text-white">{p.title}</div>
-                      <div className="truncate text-[11px] text-[#71717A]">
-                        {p.subtitle || `${pct}% watched`}
-                      </div>
+                    <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/25">
+                      <div className="h-full bg-[#E50936]" style={{ width: `${pct}%` }} />
                     </div>
-                  </Link>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${p.title}`}
-                    onClick={() => removeProgress(p.progressKey)}
-                    className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white opacity-80 hover:bg-black"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+                  </div>
+                  <div className="p-3">
+                    <div className="truncate text-xs font-bold text-white">{p.title}</div>
+                    <div className="truncate text-[11px] text-[#71717A]">
+                      {p.subtitle || `${pct}% watched`}
+                    </div>
+                  </div>
+                </Link>
+                <button
+                  type="button"
+                  aria-label={`Remove ${p.title}`}
+                  onClick={() => removeProgress(p.progressKey)}
+                  className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/75 text-white opacity-85 hover:bg-black"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            );
+          })}
+        </HorizontalSliderRail>
       )}
 
       {/* Catalogue Sections */}

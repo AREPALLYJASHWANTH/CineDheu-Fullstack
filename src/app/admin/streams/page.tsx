@@ -29,7 +29,7 @@ export default function AdminStreamsPage() {
       if (!res.ok) throw new Error(json?.error?.message || "Failed to load titles.");
       let list = (json.items || []) as CatalogueItem[];
       if (!list.length) {
-        const home = await fetchHomeWithFallback(null).catch(() => null);
+        const home = await fetchHomeWithFallback(null, { raw: true }).catch(() => null);
         if (home) list = home.sections.flatMap((s) => s.items);
       }
       setCatalogue(list);

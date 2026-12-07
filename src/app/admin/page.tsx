@@ -24,7 +24,7 @@ export default function AdminDashboardPage() {
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error?.message || "Could not load dashboard.");
       if ((json.catalogue?.totalTitles || 0) === 0) {
-        const home = await fetchHomeWithFallback(null).catch(() => null);
+        const home = await fetchHomeWithFallback(null, { raw: true }).catch(() => null);
         if (home) {
           const allItems = home.sections.flatMap((s) => s.items);
           json.catalogue = {

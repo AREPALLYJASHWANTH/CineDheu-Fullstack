@@ -6,8 +6,11 @@ import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import { fsRestCreateDoc, fsRestPatchDoc } from "@/lib/firebase/firestore-rest";
 import { fetchHomeCatalogue } from "@/lib/api/catalogue";
 import { getPublicAppConfig, invalidateMaintenanceCache } from "@/services/maintenance";
+import { buildAdminDiscoveryRows } from "@/lib/admin/discovery-helpers";
 import type { HomeResponse } from "@/lib/schemas/catalogue";
 import { writeAdminAudit, writeAdminAuditViaRest } from "@/services/audit";
+
+export const dynamic = "force-dynamic";
 
 const PlatformsPatchSchema = z.object({
   hiddenOtt: z.array(z.string()).optional(),
@@ -25,34 +28,47 @@ export async function GET(request: NextRequest) {
 
   const [homeRes, cfg] = await Promise.all([
     fetchHomeCatalogue(null, false).catch(() => null),
-    getPublicAppConfig()
+    getPublicAppConfig(true)
   ]);
   const home = homeRes?.data as HomeResponse | null;
-  const vipSet = new Set(cfg.vipCategories.map((c) => c.toLowerCase()));
-  const sortWith = <T>(list: T[], order: string[], keyFn: (x: T) => string) =>
-    [...list].sort((a, b) => {
-      const ai = order.indexOf(keyFn(a));
-      const bi = order.indexOf(keyFn(b));
-      return (ai < 0 ? 9999 : ai) - (bi < 0 ? 9999 : bi);
-    });
 
   return NextResponse.json({
-    ott: sortWith(home?.ottPlatforms || [], cfg.ottOrder, (x) => x.slug).map((p) => ({
-      ...p,
-      visible: !cfg.hiddenOtt.includes(p.slug),
-      vipOnly: vipSet.has(p.slug.toLowerCase()) || vipSet.has(p.name.toLowerCase())
-    })),
-    genres: sortWith(home?.genres || [], cfg.genreOrder, (x) => x.name).map((g) => ({
-      ...g,
-      visible: !cfg.hiddenGenres.includes(g.name),
-      vipOnly: vipSet.has(g.name.toLowerCase())
-    })),
-    languages: sortWith(home?.languages || [], cfg.languageOrder, (x) => x.name).map((l) => ({
-      ...l,
-      visible: !cfg.hiddenLanguages.includes(l.name),
-      vipOnly: vipSet.has(l.name.toLowerCase())
-    })),
-    vipCategories: cfg.vipCategories
+    ott: home
+      ? buildAdminDiscoveryRows({
+          kind: "ott",
+          items: home.ottPlatforms || [],
+          hidden: cfg.hiddenOtt,
+          order: cfg.ottOrder,
+          vipCategories: cfg.vipCategories
+        })
+      : [],
+    genres: home
+      ? buildAdminDiscoveryRows({
+          kind: "named",
+          items: home.genres || [],
+          hidden: cfg.hiddenGenres,
+          order: cfg.genreOrder,
+          vipCategories: cfg.vipCategories
+        })
+      : [],
+    languages: home
+      ? buildAdminDiscoveryRows({
+          kind: "named",
+          items: home.languages || [],
+          hidden: cfg.hiddenLanguages,
+          order: cfg.languageOrder,
+          vipCategories: cfg.vipCategories
+        })
+      : [],
+    vipCategories: cfg.vipCategories,
+    rules: {
+      hiddenOtt: cfg.hiddenOtt,
+      ottOrder: cfg.ottOrder,
+      hiddenGenres: cfg.hiddenGenres,
+      genreOrder: cfg.genreOrder,
+      hiddenLanguages: cfg.hiddenLanguages,
+      languageOrder: cfg.languageOrder
+    }
   });
 }
 
@@ -76,7 +92,7 @@ export async function PATCH(request: NextRequest) {
     if (!authRes.actor.bearerToken) {
       return jsonError("FIREBASE_ADMIN_NOT_CONFIGURED", "Firebase Admin SDK is required.", 503);
     }
-    const cfg = await getPublicAppConfig();
+    const cfg = await getPublicAppConfig(true);
     await fsRestPatchDoc(
       "appConfig/public",
       {

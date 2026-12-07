@@ -94,15 +94,16 @@ function shouldFallback(res: Response, json: Record<string, any>): boolean {
 }
 
 export async function fetchHomeWithFallback(
-  ott?: string | null
+  ott?: string | null,
+  options?: { raw?: boolean }
 ): Promise<HomeResponse & { stale?: boolean; results?: HomeResponse["sections"][0]["items"] }> {
   const endpoint = ott ? `/api/catalogue/home?ott=${encodeURIComponent(ott)}` : "/api/catalogue/home";
   const res = await fetch(endpoint);
   const json = await res.json().catch(() => ({}));
 
-  if (res.ok) return json;
+  if (res.ok && !options?.raw) return json;
 
-  if (shouldFallback(res, json)) {
+  if (shouldFallback(res, json) || (options?.raw && !ott)) {
     const targetUrl = ott ? `${API_BASE_URL}home?ott=${encodeURIComponent(ott)}` : `${API_BASE_URL}home`;
     const directRes = await fetch(targetUrl, { cache: "no-store" });
     if (directRes.ok) {
@@ -114,8 +115,10 @@ export async function fetchHomeWithFallback(
           results: normalized.results
         };
       }
-      return applyHomeRules(normalizeHomeResponse(raw), json.appConfigRules);
+      const normalizedHome = normalizeHomeResponse(raw);
+      return options?.raw ? normalizedHome : applyHomeRules(normalizedHome, json.appConfigRules);
     }
+    if (res.ok) return json;
   }
 
   throw new CatalogueHttpError(
