@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { FileClock, RefreshCw, Search } from "lucide-react";
+import { Download, FileClock, RefreshCw, Search } from "lucide-react";
 import { useAuth } from "@/lib/client/auth-context";
 import { Badge, Button, Card, ErrorBanner } from "@/components/shared/ui";
 
@@ -25,6 +25,7 @@ export default function AdminAuditPage() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [exporting, setExporting] = useState<"csv" | "json" | null>(null);
 
   const load = async (targetScope = scope) => {
     setLoading(true);
@@ -43,13 +44,41 @@ export default function AdminAuditPage() {
     }
   };
 
+  const exportLogs = async (format: "csv" | "json") => {
+    setExporting(format);
+    setError("");
+    try {
+      const res = await authFetch(
+        `/api/admin/audit/export?scope=${encodeURIComponent(scope)}&format=${format}`,
+        { cache: "no-store" }
+      );
+      if (!res.ok) {
+        const json = await res.json().catch(() => null);
+        throw new Error(json?.error?.message || "Audit export failed.");
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `novafilm-${scope === "vip" ? "vipAudit" : "adminAudit"}-${new Date().toISOString().slice(0, 10)}.${format}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Audit export failed.");
+    } finally {
+      setExporting(null);
+    }
+  };
+
   useEffect(() => {
     load(scope);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scope]);
 
   if (loading) return <div className="h-64 animate-pulse rounded-2xl bg-[#11131A]" />;
-  if (error) return <ErrorBanner title="Audit log error" message={error} onRetry={() => load(scope)} />;
+  if (error && logs.length === 0) return <ErrorBanner title="Audit log error" message={error} onRetry={() => load(scope)} />;
 
   const filtered = logs.filter((l) => {
     if (!search.trim()) return true;
@@ -94,10 +123,17 @@ export default function AdminAuditPage() {
           <Button size="sm" variant="secondary" onClick={() => load(scope)}>
             <RefreshCw className="h-3.5 w-3.5" /> Refresh
           </Button>
+          <Button size="sm" variant="secondary" onClick={() => exportLogs("csv")} disabled={exporting !== null}>
+            <Download className="h-3.5 w-3.5" /> {exporting === "csv" ? "Exporting…" : "CSV"}
+          </Button>
+          <Button size="sm" variant="secondary" onClick={() => exportLogs("json")} disabled={exporting !== null}>
+            <Download className="h-3.5 w-3.5" /> {exporting === "json" ? "Exporting…" : "JSON"}
+          </Button>
         </div>
       </div>
 
       <Card className="space-y-4">
+        {error && <ErrorBanner title="Audit log error" message={error} onRetry={() => setError("")} />}
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#71717A]" />
           <input

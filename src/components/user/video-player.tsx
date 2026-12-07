@@ -205,7 +205,7 @@ export function VideoPlayer({
   }, []);
 
   const persistProgress = useCallback(
-    (force = false) => {
+    (force = false, markWatched = false) => {
       const video = videoRef.current;
       if (!video || !Number.isFinite(video.duration) || video.duration < 5) return;
       if (!force && video.currentTime < 5) return;
@@ -220,7 +220,8 @@ export function VideoPlayer({
         backdropUrl: streamsData.thumbnailImage || streamsData.metadata?.backdrop || "",
         mediaType: streamsData.metadata?.type || "",
         positionMs: Math.round(video.currentTime * 1000),
-        durationMs: Math.round(video.duration * 1000)
+        durationMs: Math.round(video.duration * 1000),
+        ...(markWatched ? { watched: true } : {})
       });
     },
     [contentUrl, episodeId, title, streamsData, savePlaybackProgress]
@@ -602,7 +603,7 @@ export function VideoPlayer({
           onPlaying={() => setBuffering(false)}
           onEnded={() => {
             setPlaying(false);
-            persistProgress(true);
+            persistProgress(true, true);
             if (nextEpisode && prefs.autoplayNext) setNextCountdown(5);
           }}
           onError={() => {

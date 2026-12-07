@@ -81,10 +81,11 @@ service cloud.firestore {
           && isString(request.resource.data.progressKey, 1, 128)
           && request.resource.data.positionMs is number && request.resource.data.positionMs >= 0
           && request.resource.data.durationMs is number && request.resource.data.durationMs >= 0
+          && (!('watched' in request.resource.data) || request.resource.data.watched is bool)
           && request.resource.data.keys().hasOnly([
             'progressKey', 'mediaId', 'episodeId', 'title', 'subtitle',
             'contentUrl', 'seriesUrl', 'posterUrl', 'backdropUrl',
-            'mediaType', 'positionMs', 'durationMs', 'updatedAt'
+            'mediaType', 'positionMs', 'durationMs', 'watched', 'updatedAt'
           ]);
         allow delete: if isOwner(userId) || isAdmin();
       }

@@ -70,7 +70,7 @@ export default function HomePage() {
   }, [heroPool.length, heroPaused, prefs.reduceMotion]);
 
   const continueWatching = progress
-    .filter((p) => p.durationMs > 0 && p.positionMs / p.durationMs < 0.95 && p.positionMs > 10000)
+    .filter((p) => p.watched !== true && p.durationMs > 0 && p.positionMs / p.durationMs < 0.95 && p.positionMs > 10000)
     .slice(0, 10);
 
   const recommendedForYou = useMemo(() => {

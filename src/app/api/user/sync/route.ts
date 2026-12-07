@@ -38,6 +38,7 @@ const SyncPayloadSchema = z.object({
         mediaType: z.string().max(40).optional().default(""),
         positionMs: z.number().nonnegative(),
         durationMs: z.number().nonnegative(),
+        watched: z.boolean().optional(),
         updatedAt: z.string().max(64)
       })
     )

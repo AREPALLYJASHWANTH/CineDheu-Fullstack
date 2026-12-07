@@ -36,6 +36,7 @@ export interface ProgressEntry {
   mediaType: string;
   positionMs: number;
   durationMs: number;
+  watched?: boolean;
   updatedAt: string;
 }
 
@@ -79,6 +80,7 @@ interface LibraryContextValue {
   removeWatchlist: (contentUrl: string) => void;
   clearWatchlist: () => void;
   savePlaybackProgress: (entry: Omit<ProgressEntry, "progressKey" | "updatedAt">) => void;
+  setEpisodeWatched: (entry: Omit<ProgressEntry, "progressKey" | "updatedAt">, watched: boolean) => void;
   removeProgress: (progressKey: string) => void;
   clearProgress: () => void;
   findProgress: (contentUrl: string, episodeId?: string) => ProgressEntry | null;
@@ -336,19 +338,50 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const savePlaybackProgress = useCallback(
     (entry: Omit<ProgressEntry, "progressKey" | "updatedAt">) => {
       const key = stableProgressKey(entry.contentUrl, entry.episodeId);
-      const nextEntry: ProgressEntry = {
-        ...entry,
+      const updatedAt = new Date().toISOString();
+      const { watched, ...progressFields } = entry;
+      const cloudPatch: Partial<ProgressEntry> = {
+        ...progressFields,
         progressKey: key,
-        updatedAt: new Date().toISOString()
+        updatedAt
       };
+      if (watched !== undefined) cloudPatch.watched = watched;
+
       setProgress((prev) => {
+        const existing = prev.find((p) => p.progressKey === key);
+        const nextEntry: ProgressEntry = { ...progressFields, progressKey: key, updatedAt };
+        if (watched !== undefined) nextEntry.watched = watched;
+        else if (existing?.watched !== undefined) nextEntry.watched = existing.watched;
         const filtered = prev.filter((p) => p.progressKey !== key);
         const next = [nextEntry, ...filtered].slice(0, 80);
         safeWrite("progress", next);
         return next;
       });
       if (user && cloudSyncEnabled) {
-        setDoc(doc(getFirebaseClientDb(), "users", user.uid, "progress", key), nextEntry, { merge: true }).catch(() => {});
+        setDoc(doc(getFirebaseClientDb(), "users", user.uid, "progress", key), cloudPatch, { merge: true }).catch(() => {});
+      }
+    },
+    [user, cloudSyncEnabled]
+  );
+
+  const setEpisodeWatched = useCallback(
+    (entry: Omit<ProgressEntry, "progressKey" | "updatedAt">, watched: boolean) => {
+      const key = stableProgressKey(entry.contentUrl, entry.episodeId);
+      const updatedAt = new Date().toISOString();
+      setProgress((prev) => {
+        const existing = prev.find((p) => p.progressKey === key);
+        const nextEntry: ProgressEntry = { ...existing, ...entry, progressKey: key, watched, updatedAt };
+        const filtered = prev.filter((p) => p.progressKey !== key);
+        const next = [nextEntry, ...filtered].slice(0, 80);
+        safeWrite("progress", next);
+        return next;
+      });
+      if (user && cloudSyncEnabled) {
+        setDoc(
+          doc(getFirebaseClientDb(), "users", user.uid, "progress", key),
+          { ...entry, progressKey: key, watched, updatedAt },
+          { merge: true }
+        ).catch(() => {});
       }
     },
     [user, cloudSyncEnabled]
@@ -513,6 +546,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         removeWatchlist,
         clearWatchlist,
         savePlaybackProgress,
+        setEpisodeWatched,
         removeProgress,
         clearProgress,
         findProgress,

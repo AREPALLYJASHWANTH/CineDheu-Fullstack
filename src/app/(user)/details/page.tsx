@@ -4,7 +4,7 @@ import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Bookmark, Check, Crown, Download, Film, MessageSquare, Play, Share2, Star, Tv } from "lucide-react";
-import type { DetailsResponse, EpisodesResponse, StreamsResponse } from "@/lib/schemas/catalogue";
+import type { DetailsResponse, Episode, EpisodesResponse, StreamsResponse } from "@/lib/schemas/catalogue";
 import { useAuth } from "@/lib/client/auth-context";
 import {
   fetchDetailsWithFallback,
@@ -12,6 +12,7 @@ import {
   fetchStreamsWithFallback
 } from "@/lib/client/catalogue-fetch";
 import { useLibrary } from "@/lib/client/library-store";
+import { isEpisodeWatched, summarizeEpisodeProgress } from "@/lib/episode-progress";
 import { getYoutubeId, isSeriesType, mediaTypeLabel, stableMediaId } from "@/lib/utils";
 import { PosterRow } from "@/components/shared/poster-row";
 import { VipUpgradeWall } from "@/components/shared/vip-upgrade-wall";
@@ -35,7 +36,7 @@ function DetailsInner() {
   const downloadsEnabled = appConfig?.featureFlags?.downloadsEnabled !== false;
   const reviewsEnabled = appConfig?.featureFlags?.reviewsEnabled !== false;
   const requireVerification = Boolean(appConfig?.featureFlags?.requireEmailVerification);
-  const { isInWatchlist, toggleWatchlist, findLatestProgress } = useLibrary();
+  const { isInWatchlist, toggleWatchlist, findLatestProgress, findProgress, progress, setEpisodeWatched } = useLibrary();
 
   const [details, setDetails] = useState<(DetailsResponse & { tmdb?: any; tmdbStatus?: string; memberReviewSummary?: any; vipGateReason?: string }) | null>(null);
   const [episodes, setEpisodes] = useState<EpisodesResponse | null>(null);
@@ -166,6 +167,12 @@ function DetailsInner() {
       ? [{ name: "Episodes", seasonNum: "", episodeCount: episodes.episodes.length, episodes: episodes.episodes }]
       : [];
   const activeSeason = seasons[activeSeasonIdx] || seasons[0];
+  const seriesEpisodes = seasons.flatMap((season) => season.episodes || []);
+  const seriesProgressInfo = summarizeEpisodeProgress(
+    seriesEpisodes.map((ep) => ep.id),
+    progress,
+    contentUrl
+  );
   const latestProg = findLatestProgress(contentUrl);
   const firstEp = activeSeason?.episodes?.[0];
   const firstSeason = firstEp?.season || activeSeason?.seasonNum || "";
@@ -178,6 +185,27 @@ function DetailsInner() {
     : `/watch?url=${encodeURIComponent(contentUrl)}&title=${encodeURIComponent(details.title)}`;
 
   const inWatchlist = isInWatchlist(contentUrl);
+
+  const markEpisodeWatched = (ep: Episode, watched: boolean) => {
+    const saved = findProgress(contentUrl, ep.id);
+    setEpisodeWatched(
+      {
+        mediaId: stableMediaId(contentUrl),
+        episodeId: ep.id,
+        title: details.title,
+        subtitle: ep.title || `Episode ${ep.epNum || ep.id}`,
+        contentUrl,
+        seriesUrl: contentUrl,
+        posterUrl: details.poster || saved?.posterUrl || "",
+        backdropUrl: details.backdrop || saved?.backdropUrl || "",
+        mediaType: details.type || saved?.mediaType || "series",
+        positionMs: saved?.positionMs || 0,
+        durationMs: saved?.durationMs || 0
+      },
+      watched
+    );
+  };
+
   const trailerId = getYoutubeId(details.trailerYoutubeId || details.tmdb?.trailerYoutubeId, details.trailerUrl);
   const tmdbRating = details.tmdb?.tmdbRating || details.tmdbRating;
 
@@ -372,6 +400,22 @@ function DetailsInner() {
               </div>
             )}
           </div>
+          {seriesProgressInfo.total > 0 && (
+            <div className="rounded-xl border border-white/10 bg-[#0A0A0D] p-3">
+              <div className="mb-2 flex items-center justify-between gap-3 text-xs">
+                <span className="font-semibold text-white">
+                  {seriesProgressInfo.watched} / {seriesProgressInfo.total} episodes watched
+                </span>
+                <span className="text-[#A1A1AA]">{seriesProgressInfo.percent}%</span>
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-[#E50936] transition-all"
+                  style={{ width: `${seriesProgressInfo.percent}%` }}
+                />
+              </div>
+            </div>
+          )}
           <div className="space-y-2">
             {activeSeason?.episodes.map((ep) => (
               <div
@@ -379,9 +423,24 @@ function DetailsInner() {
                 className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#181B25] p-3"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="flex h-8 w-8 flex-none items-center justify-center rounded-lg bg-white/10 text-xs font-bold text-white">
-                    {ep.epNum || "•"}
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => markEpisodeWatched(ep, !isEpisodeWatched(findProgress(contentUrl, ep.id)))}
+                    aria-label={isEpisodeWatched(findProgress(contentUrl, ep.id)) ? `Mark ${ep.title} unwatched` : `Mark ${ep.title} watched`}
+                    aria-pressed={isEpisodeWatched(findProgress(contentUrl, ep.id))}
+                    title={isEpisodeWatched(findProgress(contentUrl, ep.id)) ? "Mark unwatched" : "Mark watched"}
+                    className={`flex h-8 w-8 flex-none items-center justify-center rounded-lg border text-xs font-bold transition ${
+                      isEpisodeWatched(findProgress(contentUrl, ep.id))
+                        ? "border-emerald-500/50 bg-emerald-500/20 text-emerald-300"
+                        : "border-white/10 bg-white/10 text-[#A1A1AA] hover:border-white/30 hover:text-white"
+                    }`}
+                  >
+                    {isEpisodeWatched(findProgress(contentUrl, ep.id)) ? (
+                      <Check className="h-4 w-4" />
+                    ) : (
+                      ep.epNum || "•"
+                    )}
+                  </button>
                   <div className="min-w-0">
                     <div className="truncate text-sm font-semibold text-white">{ep.title}</div>
                     <div className="text-[11px] text-[#71717A]">
