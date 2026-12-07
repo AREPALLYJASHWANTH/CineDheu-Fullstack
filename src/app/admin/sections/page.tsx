@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Check, Crown, RefreshCw } from "lucide-react";
 import { useAuth } from "@/lib/client/auth-context";
+import { fetchHomeWithFallback } from "@/lib/client/catalogue-fetch";
 import { Button, Card, ErrorBanner } from "@/components/shared/ui";
 import { toast } from "sonner";
 
@@ -29,8 +30,23 @@ export default function AdminSectionsPage() {
       const res = await authFetch("/api/admin/sections", { cache: "no-store" });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error?.message || "Failed to load sections.");
-      setSections(json.sections || []);
-      setVipCats(json.vipCategories || []);
+      let secs: SectionRow[] = json.sections || [];
+      const vipList: string[] = json.vipCategories || [];
+      if (!secs.length) {
+        const home = await fetchHomeWithFallback(null).catch(() => null);
+        if (home) {
+          const vipSet = new Set(vipList.map((c) => c.toLowerCase()));
+          secs = home.sections.map((s) => ({
+            id: s.id,
+            title: s.title,
+            count: s.items.length,
+            visible: s.accessLevel !== undefined ? true : true,
+            vipOnly: vipSet.has(s.title.toLowerCase()) || vipSet.has(s.id.toLowerCase())
+          }));
+        }
+      }
+      setSections(secs);
+      setVipCats(vipList);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Load failed.");
     } finally {

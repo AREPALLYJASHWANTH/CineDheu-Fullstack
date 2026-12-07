@@ -6,10 +6,31 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, ChevronLeft, ChevronRight, Compass, Crown, Info, Play, Sparkles, Star, X } from "lucide-react";
 import type { CatalogueItem, HomeResponse } from "@/lib/schemas/catalogue";
 import { useAuth } from "@/lib/client/auth-context";
+import { fetchHomeWithFallback } from "@/lib/client/catalogue-fetch";
 import { useLibrary } from "@/lib/client/library-store";
 import { cleanDisplayTitle, isAdultCatalogueItem, isSeriesType, mediaTypeLabel, shortQuality } from "@/lib/utils";
 import { PosterRow } from "@/components/shared/poster-row";
 import { Button, ErrorBanner, SkeletonCard } from "@/components/shared/ui";
+
+function OttLogoThumb({ name, logoUrl }: { name: string; logoUrl: string }) {
+  const [broken, setBroken] = useState(false);
+  if (!logoUrl || broken) {
+    return (
+      <span className="flex h-8 w-8 flex-none items-center justify-center rounded-lg bg-[#181B25] text-xs font-bold text-white">
+        {name.slice(0, 2).toUpperCase()}
+      </span>
+    );
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={logoUrl}
+      alt={name}
+      onError={() => setBroken(true)}
+      className="h-8 w-8 flex-none rounded-lg bg-white/5 object-contain p-1"
+    />
+  );
+}
 
 export default function HomePage() {
   const { user, openAuthModal } = useAuth();
@@ -30,14 +51,7 @@ export default function HomePage() {
 
   const { data, isLoading, error, refetch } = useQuery<HomeResponse & { stale?: boolean }>({
     queryKey: ["catalogue-home"],
-    queryFn: async () => {
-      const res = await fetch("/api/catalogue/home");
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err?.error?.message || `Failed to load catalogue (HTTP ${res.status})`);
-      }
-      return res.json();
-    }
+    queryFn: () => fetchHomeWithFallback(null)
   });
 
   const sections = (data?.sections || []).filter(
@@ -285,14 +299,7 @@ export default function HomePage() {
                 href={`/browse?ott=${encodeURIComponent(ott.slug)}&title=${encodeURIComponent(ott.name)}`}
                 className="relative flex w-36 flex-none items-center gap-2.5 rounded-2xl border border-white/10 bg-[#11131A] p-3 hover:border-white/25"
               >
-                {ott.logoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={ott.logoUrl} alt={ott.name} className="h-8 w-8 rounded-lg object-contain bg-white/5 p-1" />
-                ) : (
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#181B25] text-xs font-bold">
-                    {ott.name.slice(0, 2)}
-                  </span>
-                )}
+                <OttLogoThumb name={ott.name} logoUrl={ott.logoUrl} />
                 <div className="min-w-0">
                   <div className="truncate text-xs font-bold text-white">{ott.name}</div>
                   {ott.accessLevel === "vip_only" && (

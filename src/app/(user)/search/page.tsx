@@ -4,6 +4,7 @@ import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Clock, Flame, Mic, Search, X } from "lucide-react";
 import type { SearchResponse } from "@/lib/schemas/catalogue";
+import { fetchSearchWithFallback } from "@/lib/client/catalogue-fetch";
 import { useLibrary } from "@/lib/client/library-store";
 import { PosterCard } from "@/components/shared/poster-card";
 import { Button, ErrorBanner, SkeletonCard } from "@/components/shared/ui";
@@ -43,11 +44,9 @@ function SearchInner() {
     const ctrl = new AbortController();
     setLoading(true);
     setError("");
-    fetch(`/api/catalogue/search?q=${encodeURIComponent(debouncedQuery)}`, { signal: ctrl.signal })
-      .then(async (res) => {
-        const json = await res.json();
-        if (!res.ok) throw new Error(json?.error?.message || `Search failed (${res.status})`);
-        setData(json as SearchResponse);
+    fetchSearchWithFallback(debouncedQuery, ctrl.signal)
+      .then((json) => {
+        setData(json);
         addSearchHistory(debouncedQuery);
       })
       .catch((err) => {

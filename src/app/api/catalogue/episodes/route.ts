@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { enforceMaintenanceGate, getPublicAppConfig } from "@/services/maintenance";
-import { fetchEpisodesCatalogue, UpstreamApiError } from "@/lib/api/catalogue";
+import { fetchEpisodesCatalogue, isUpstreamWafOrTransient, UpstreamApiError } from "@/lib/api/catalogue";
 import { jsonError, resolveActorFromRequest } from "@/lib/auth/server";
 import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import { checkContentEntitlement } from "@/services/vip/entitlements";
@@ -74,6 +74,40 @@ export async function GET(request: NextRequest) {
     });
   } catch (err) {
     if (err instanceof UpstreamApiError) {
+      if (isUpstreamWafOrTransient(err)) {
+        const db = isFirebaseAdminConfigured() ? getAdminDb() : null;
+        const [{ actor }, cfg] = await Promise.all([resolveActorFromRequest(request), getPublicAppConfig()]);
+        const ent = await checkContentEntitlement({
+          db,
+          contentUrl: url,
+          seasonNum: season || undefined,
+          vipCategories: cfg.vipCategories,
+          uid: actor?.uid || null,
+          isAdmin: actor?.isAdmin || false
+        });
+        if (!ent.allowed) {
+          return NextResponse.json(
+            {
+              source: "",
+              metadata: null,
+              seasons: [],
+              episodes: [],
+              vipLocked: true,
+              vipGateReason: ent.reason
+            },
+            { status: 200 }
+          );
+        }
+        return NextResponse.json(
+          {
+            error: { code: "UPSTREAM_WAF_BLOCKED", message: err.message },
+            upstreamStatus: err.status,
+            fallbackAllowed: true,
+            vipLocked: false
+          },
+          { status: 502 }
+        );
+      }
       return jsonError(err.code, err.message, err.status);
     }
     return jsonError("EPISODES_ERROR", "Could not load episodes.", 502);

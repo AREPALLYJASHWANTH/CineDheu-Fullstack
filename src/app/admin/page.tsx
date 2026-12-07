@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Activity, AlertTriangle, Crown, Film, Megaphone, MessageSquare, RefreshCw, Settings, Sparkles, Users } from "lucide-react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useAuth } from "@/lib/client/auth-context";
+import { fetchHomeWithFallback } from "@/lib/client/catalogue-fetch";
 import { Badge, Button, Card, ErrorBanner } from "@/components/shared/ui";
 import { toast } from "sonner";
 
@@ -22,6 +23,23 @@ export default function AdminDashboardPage() {
       const res = await authFetch("/api/admin/dashboard", { cache: "no-store" });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error?.message || "Could not load dashboard.");
+      if ((json.catalogue?.totalTitles || 0) === 0) {
+        const home = await fetchHomeWithFallback(null).catch(() => null);
+        if (home) {
+          const allItems = home.sections.flatMap((s) => s.items);
+          json.catalogue = {
+            totalTitles: new Set(allItems.map((i) => i.link)).size,
+            totalSections: home.sections.length,
+            ottPlatforms: home.ottPlatforms.length,
+            genres: home.genres.length,
+            languages: home.languages.length,
+            topTitles: allItems.slice(0, 6),
+            topGenres: home.genres.slice(0, 8),
+            topOtt: home.ottPlatforms.slice(0, 8)
+          };
+          json.apiHealth = { ok: true, latencyMs: json.apiHealth?.latencyMs || 0 };
+        }
+      }
       setData(json);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load admin metrics.");

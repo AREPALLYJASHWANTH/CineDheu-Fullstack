@@ -1,4 +1,5 @@
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
+import { fsRestCreateDoc } from "@/lib/firebase/firestore-rest";
 
 export interface AuditRecordInput {
   actorUid: string;
@@ -23,6 +24,23 @@ export async function writeAdminAudit(db: Firestore, input: AuditRecordInput): P
     createdAt: FieldValue.serverTimestamp()
   });
   return ref.id;
+}
+
+export async function writeAdminAuditViaRest(bearerToken: string, input: AuditRecordInput): Promise<void> {
+  await fsRestCreateDoc(
+    "adminAudit",
+    {
+      actorUid: input.actorUid,
+      actorEmail: input.actorEmail || "",
+      action: input.action,
+      entity: input.entity,
+      before: input.before ?? null,
+      after: input.after ?? null,
+      metadata: input.metadata ?? null,
+      createdAt: new Date().toISOString()
+    },
+    bearerToken
+  ).catch(() => {});
 }
 
 export async function writeVipAudit(db: Firestore, input: AuditRecordInput): Promise<string> {

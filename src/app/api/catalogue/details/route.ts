@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { enforceMaintenanceGate, getPublicAppConfig } from "@/services/maintenance";
-import { fetchDetailsCatalogue, fetchTmdbEnrichment, UpstreamApiError } from "@/lib/api/catalogue";
+import { fetchDetailsCatalogue, fetchTmdbEnrichment, isUpstreamWafOrTransient, UpstreamApiError } from "@/lib/api/catalogue";
 import { jsonError, resolveActorFromRequest } from "@/lib/auth/server";
 import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import { checkContentEntitlement } from "@/services/vip/entitlements";
@@ -138,6 +138,29 @@ export async function GET(request: NextRequest) {
     });
   } catch (err) {
     if (err instanceof UpstreamApiError) {
+      if (isUpstreamWafOrTransient(err)) {
+        const db = isFirebaseAdminConfigured() ? getAdminDb() : null;
+        const { actor } = await resolveActorFromRequest(request);
+        const cfg = await getPublicAppConfig();
+        const ent = await checkContentEntitlement({
+          db,
+          contentUrl: url,
+          vipCategories: cfg.vipCategories,
+          uid: actor?.uid || null,
+          isAdmin: actor?.isAdmin || false
+        });
+        return NextResponse.json(
+          {
+            error: { code: "UPSTREAM_WAF_BLOCKED", message: err.message },
+            upstreamStatus: err.status,
+            fallbackAllowed: true,
+            accessLevel: ent.accessLevel,
+            vipLocked: !ent.allowed,
+            vipGateReason: ent.allowed ? null : ent.reason
+          },
+          { status: 502 }
+        );
+      }
       return jsonError(err.code, err.message, err.status);
     }
     return jsonError("DETAILS_ERROR", "Could not load title details.", 502);

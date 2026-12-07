@@ -4,8 +4,9 @@ import React, { Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { Crown, Film, Tv } from "lucide-react";
-import type { CatalogueItem, HomeResponse } from "@/lib/schemas/catalogue";
+import type { CatalogueItem } from "@/lib/schemas/catalogue";
 import { dedupeByLink } from "@/lib/schemas/catalogue";
+import { fetchDetailsWithFallback, fetchHomeWithFallback } from "@/lib/client/catalogue-fetch";
 import { isSeriesType, qualityRank } from "@/lib/utils";
 import { PosterCard } from "@/components/shared/poster-card";
 import { Button, ErrorBanner, SkeletonCard } from "@/components/shared/ui";
@@ -29,9 +30,7 @@ function BrowseInner() {
     queryKey: ["browse", ott, sectionId, url, titleParam],
     queryFn: async () => {
       if (ott) {
-        const res = await fetch(`/api/catalogue/home?ott=${encodeURIComponent(ott)}`);
-        if (!res.ok) throw new Error("Could not load OTT catalogue.");
-        const json = (await res.json()) as { results?: CatalogueItem[] };
+        const json = await fetchHomeWithFallback(ott);
         return {
           title: titleParam || ott,
           subtitle: `Titles available under ${titleParam || ott}.`,
@@ -39,18 +38,14 @@ function BrowseInner() {
         };
       }
       if (url) {
-        const res = await fetch(`/api/catalogue/details?url=${encodeURIComponent(url)}`);
-        if (!res.ok) throw new Error("Could not load collection.");
-        const json = (await res.json()) as { title?: string; synopsis?: string; related?: CatalogueItem[] };
+        const json = await fetchDetailsWithFallback(fetch, url);
         return {
           title: titleParam || json.title || "Collection",
           subtitle: json.synopsis || "Browse titles in this category.",
           items: json.related || []
         };
       }
-      const res = await fetch("/api/catalogue/home");
-      if (!res.ok) throw new Error("Could not load catalogue.");
-      const home = (await res.json()) as HomeResponse;
+      const home = await fetchHomeWithFallback(null);
       if (sectionId) {
         const sec = home.sections.find((s) => s.id === sectionId);
         return {

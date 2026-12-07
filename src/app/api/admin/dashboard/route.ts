@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireAdmin } from "@/lib/auth/server";
 import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
+import { fsRestListCollection } from "@/lib/firebase/firestore-rest";
 import { fetchHomeCatalogue } from "@/lib/api/catalogue";
 import { getPublicAppConfig } from "@/services/maintenance";
 import { evaluateMembershipStatus, normalizeMembershipDoc } from "@/services/vip/entitlements";
@@ -34,6 +35,34 @@ export async function GET(request: NextRequest) {
   const uniqueLinks = new Set(catalogueItems.map((i) => i.link));
 
   if (!isFirebaseAdminConfigured()) {
+    const token = authRes.actor.bearerToken;
+    let usersList: Array<Record<string, any>> = [];
+    let reviewsList: Array<Record<string, any>> = [];
+    let aiList: Array<Record<string, any>> = [];
+    let auditList: Array<Record<string, any>> = [];
+    if (token) {
+      const [uDocs, rDocs, aiDocs, audDocs] = await Promise.all([
+        fsRestListCollection("users", token, 200).catch(() => []),
+        fsRestListCollection("reviews", token, 200).catch(() => []),
+        fsRestListCollection("aiKnowledge", token, 200).catch(() => []),
+        fsRestListCollection("adminAudit", token, 50).catch(() => [])
+      ]);
+      usersList = uDocs.map((d) => d.data);
+      reviewsList = rDocs.map((d) => d.data);
+      aiList = aiDocs.map((d) => d.data);
+      auditList = audDocs
+        .map((d) => ({
+          id: d.id,
+          action: String(d.data.action || ""),
+          actorUid: String(d.data.actorUid || ""),
+          actorEmail: String(d.data.actorEmail || ""),
+          entity: String(d.data.entity || ""),
+          createdAt: toIsoStringSafe(d.data.createdAt)
+        }))
+        .sort((a, b) => (Date.parse(b.createdAt || "0") || 0) - (Date.parse(a.createdAt || "0") || 0))
+        .slice(0, 15);
+    }
+
     return NextResponse.json({
       apiHealth,
       catalogue: {
@@ -54,12 +83,20 @@ export async function GET(request: NextRequest) {
         expectedReopenAt: cfg.expectedReopenAt,
         updatedAt: cfg.updatedAt
       },
-      users: { total: 0, active: 0, admins: 0 },
+      users: {
+        total: usersList.length,
+        active: usersList.filter((u) => (u.accountStatus || "active") === "active").length,
+        admins: usersList.filter((u) => u.role === "admin").length
+      },
       vip: { totalMembers: 0, active: 0, expired: 0, suspended: 0, revoked: 0, revenueByCurrency: {} },
-      reviews: { pending: 0, approved: 0, total: 0 },
+      reviews: {
+        pending: reviewsList.filter((r) => r.status === "pending").length,
+        approved: reviewsList.filter((r) => r.status === "approved").length,
+        total: reviewsList.length
+      },
       broadcasts: { total: 0, recent: [] },
-      ai: { knowledgeEntries: 0, totalChats: 0 },
-      recentAudit: []
+      ai: { knowledgeEntries: aiList.length, totalChats: 0 },
+      recentAudit: auditList
     });
   }
 

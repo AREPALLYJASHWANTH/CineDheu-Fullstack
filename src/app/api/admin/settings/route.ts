@@ -2,9 +2,10 @@ import { NextResponse, type NextRequest } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 import { jsonError, requireAdmin } from "@/lib/auth/server";
 import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
+import { fsRestCreateDoc, fsRestPatchDoc } from "@/lib/firebase/firestore-rest";
 import { AppConfigPatchSchema } from "@/lib/schemas/admin";
 import { getPublicAppConfig, invalidateMaintenanceCache } from "@/services/maintenance";
-import { writeAdminAudit } from "@/services/audit";
+import { writeAdminAudit, writeAdminAuditViaRest } from "@/services/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -21,9 +22,6 @@ export async function GET(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   const authRes = await requireAdmin(request, { requireCsrfForCookie: true });
   if (authRes.error) return authRes.error;
-  if (!isFirebaseAdminConfigured()) {
-    return jsonError("FIREBASE_ADMIN_NOT_CONFIGURED", "Firebase Admin SDK is required to save settings.", 503);
-  }
 
   let body: unknown;
   try {
@@ -37,9 +35,55 @@ export async function PATCH(request: NextRequest) {
     return jsonError("VALIDATION_ERROR", parsed.error.issues[0]?.message || "Invalid settings payload.", 422);
   }
 
-  const db = getAdminDb();
   const before = await getPublicAppConfig(true);
   const patch = parsed.data;
+
+  if (!isFirebaseAdminConfigured()) {
+    if (!authRes.actor.bearerToken) {
+      return jsonError("FIREBASE_ADMIN_NOT_CONFIGURED", "Firebase Admin SDK is required to save settings.", 503);
+    }
+    await fsRestPatchDoc(
+      "appConfig/public",
+      {
+        ...patch,
+        updatedAt: new Date().toISOString(),
+        updatedBy: authRes.actor.uid,
+        updatedByEmail: authRes.actor.email
+      },
+      authRes.actor.bearerToken
+    ).catch(async () => {
+      await fsRestCreateDoc(
+        "appConfig",
+        {
+          ...before,
+          ...patch,
+          updatedAt: new Date().toISOString(),
+          updatedBy: authRes.actor.uid,
+          updatedByEmail: authRes.actor.email
+        },
+        authRes.actor.bearerToken!,
+        "public"
+      );
+    });
+    invalidateMaintenanceCache();
+    await writeAdminAuditViaRest(authRes.actor.bearerToken, {
+      actorUid: authRes.actor.uid,
+      actorEmail: authRes.actor.email,
+      action:
+        patch.maintenanceMode !== undefined && patch.maintenanceMode !== before.maintenanceMode
+          ? patch.maintenanceMode
+            ? "maintenance.enable"
+            : "maintenance.disable"
+          : "settings.update",
+      entity: "appConfig/public",
+      before: { maintenanceMode: before.maintenanceMode },
+      after: patch
+    });
+    const updated = await getPublicAppConfig(true);
+    return NextResponse.json({ ok: true, settings: updated });
+  }
+
+  const db = getAdminDb();
 
   await db.doc("appConfig/public").set(
     {

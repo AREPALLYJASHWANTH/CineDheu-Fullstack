@@ -5,6 +5,7 @@ import { enforceMaintenanceGate, setAppConfigForTests } from "@/services/mainten
 import { GET as getHealth } from "@/app/api/health/route";
 import { GET as getAppStatus } from "@/app/api/app/status/route";
 import { GET as getAdminDashboard } from "@/app/api/admin/dashboard/route";
+import { GET as getAdminAuthMe } from "@/app/api/admin/auth/me/route";
 import { POST as postAdminRole } from "@/app/api/admin/users/[uid]/role/route";
 import { GET as getStreams } from "@/app/api/catalogue/streams/route";
 import { GET as getTmdb } from "@/app/api/tmdb/route";
@@ -158,5 +159,17 @@ describe("Security boundaries, maintenance mode, and server route guards", () =>
     expect(hookRes.status).toBe(503);
     const hookJson = await hookRes.json();
     expect(hookJson.error.code).toBe("PAYMENT_PROVIDER_NOT_CONFIGURED");
+  });
+
+  it("rejects malformed or forged Firebase Bearer JWTs with 401 even when Firebase Admin SDK is absent", async () => {
+    setAuthVerifierForTests(null);
+    const badAuthRes = await getAdminAuthMe(
+      new NextRequest("http://localhost:3000/api/admin/auth/me", {
+        headers: { Authorization: "Bearer forged.jwt.payload" }
+      })
+    );
+    expect(badAuthRes.status).toBe(401);
+    const json = await badAuthRes.json();
+    expect(json.error.code).toBe("UNAUTHENTICATED");
   });
 });

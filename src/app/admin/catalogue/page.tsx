@@ -12,7 +12,8 @@ import {
 } from "@tanstack/react-table";
 import { ArrowUpDown, Crown, Download, Edit, EyeOff, Plus, RefreshCw, Star, Upload } from "lucide-react";
 import { useAuth } from "@/lib/client/auth-context";
-import type { CatalogueItem } from "@/lib/schemas/catalogue";
+import { dedupeByLink, type CatalogueItem } from "@/lib/schemas/catalogue";
+import { fetchHomeWithFallback } from "@/lib/client/catalogue-fetch";
 import { Badge, Button, Card, ErrorBanner, Modal } from "@/components/shared/ui";
 import { toast } from "sonner";
 
@@ -50,6 +51,12 @@ export default function AdminCataloguePage() {
       setOverrides(ov);
       setEntitlements(ent);
 
+      let sourceItems = (json.items || []) as CatalogueItem[];
+      if (!sourceItems.length) {
+        const home = await fetchHomeWithFallback(null).catch(() => null);
+        if (home) sourceItems = dedupeByLink(home.sections.flatMap((s) => s.items));
+      }
+
       const merged: AdminCatalogueRow[] = [
         ...(json.customItems || []).map((c: any) => ({
           id: c.id,
@@ -73,7 +80,7 @@ export default function AdminCataloguePage() {
           isFeatured: Boolean(c.featured),
           isHidden: Boolean(c.hidden)
         })),
-        ...(json.items || []).map((i: CatalogueItem) => {
+        ...sourceItems.map((i: CatalogueItem) => {
           const o = ov[i.link] || {};
           const e = ent[i.link] || {};
           return {

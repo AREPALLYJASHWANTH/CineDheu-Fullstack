@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { enforceMaintenanceGate, getPublicAppConfig } from "@/services/maintenance";
-import { fetchDetailsCatalogue, fetchStreamsCatalogue, UpstreamApiError } from "@/lib/api/catalogue";
+import { fetchDetailsCatalogue, fetchStreamsCatalogue, isUpstreamWafOrTransient, UpstreamApiError } from "@/lib/api/catalogue";
 import { jsonError, resolveActorFromRequest } from "@/lib/auth/server";
 import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import { checkContentEntitlement } from "@/services/vip/entitlements";
@@ -80,38 +80,56 @@ export async function GET(request: NextRequest) {
     }
 
     // Check custom streams / stream deactivation overrides
-    const streamsRes = await fetchStreamsCatalogue(url, ep, force);
-    const data = streamsRes.data;
+    try {
+      const streamsRes = await fetchStreamsCatalogue(url, ep, force);
+      const data = streamsRes.data;
 
-    if (!cfg.featureFlags.downloadsEnabled && !actor?.isAdmin) {
-      data.downloads = [];
-      data.streams = data.streams.map((s) => ({ ...s, downloadUrl: "" }));
-    }
+      if (!cfg.featureFlags.downloadsEnabled && !actor?.isAdmin) {
+        data.downloads = [];
+        data.streams = data.streams.map((s) => ({ ...s, downloadUrl: "" }));
+      }
 
-    if (db) {
-      const streamOverrideSnap = await db.collection("streamOverrides").doc(stableId).get().catch(() => null);
-      if (streamOverrideSnap?.exists) {
-        const so = streamOverrideSnap.data() || {};
-        const disabledServers = new Set(Array.isArray(so.disabledServers) ? so.disabledServers.map(String) : []);
-        if (disabledServers.size) {
-          data.streams = data.streams.filter((s) => !disabledServers.has(s.server));
-        }
-        if (Array.isArray(so.extraStreams)) {
-          data.streams = [...so.extraStreams, ...data.streams];
+      if (db) {
+        const streamOverrideSnap = await db.collection("streamOverrides").doc(stableId).get().catch(() => null);
+        if (streamOverrideSnap?.exists) {
+          const so = streamOverrideSnap.data() || {};
+          const disabledServers = new Set(Array.isArray(so.disabledServers) ? so.disabledServers.map(String) : []);
+          if (disabledServers.size) {
+            data.streams = data.streams.filter((s) => !disabledServers.has(s.server));
+          }
+          if (Array.isArray(so.extraStreams)) {
+            data.streams = [...so.extraStreams, ...data.streams];
+          }
         }
       }
-    }
 
-    return NextResponse.json(
-      {
-        ...data,
-        accessLevel: entitlement.accessLevel,
-        vipLocked: false,
-        cached: streamsRes.cached,
-        stale: streamsRes.stale
-      },
-      { headers: { "Cache-Control": entitlement.accessLevel === "vip_only" ? "no-store" : "private, max-age=60" } }
-    );
+      return NextResponse.json(
+        {
+          ...data,
+          accessLevel: entitlement.accessLevel,
+          vipLocked: false,
+          cached: streamsRes.cached,
+          stale: streamsRes.stale
+        },
+        { headers: { "Cache-Control": entitlement.accessLevel === "vip_only" ? "no-store" : "private, max-age=60" } }
+      );
+    } catch (streamErr) {
+      if (streamErr instanceof UpstreamApiError && isUpstreamWafOrTransient(streamErr)) {
+        // Server has already verified Maintenance Mode AND VIP entitlement === allowed!
+        return NextResponse.json(
+          {
+            error: { code: "UPSTREAM_WAF_BLOCKED", message: streamErr.message },
+            upstreamStatus: streamErr.status,
+            fallbackAllowed: true,
+            authorized: true,
+            accessLevel: entitlement.accessLevel,
+            downloadsEnabled: cfg.featureFlags.downloadsEnabled || Boolean(actor?.isAdmin)
+          },
+          { status: 502, headers: { "Cache-Control": "no-store" } }
+        );
+      }
+      throw streamErr;
+    }
   } catch (err) {
     if (err instanceof UpstreamApiError) {
       return jsonError(err.code, err.message, err.status);

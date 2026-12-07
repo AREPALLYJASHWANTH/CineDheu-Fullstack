@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireUser, jsonError } from "@/lib/auth/server";
 import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
+import { fsRestListCollection } from "@/lib/firebase/firestore-rest";
 import { toIsoStringSafe } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -9,6 +10,34 @@ export async function GET(request: NextRequest) {
   const authRes = await requireUser(request);
   if (authRes.error) return authRes.error;
   if (!isFirebaseAdminConfigured()) {
+    if (authRes.actor.bearerToken) {
+      const docs = await fsRestListCollection(
+        `users/${authRes.actor.uid}/notifications`,
+        authRes.actor.bearerToken,
+        60
+      ).catch(() => []);
+      const notifications = docs
+        .map((d) => ({
+          id: d.id,
+          title: String(d.data.title || ""),
+          message: String(d.data.message || ""),
+          type: String(d.data.type || "announcement"),
+          version: String(d.data.version || ""),
+          channel: String(d.data.channel || ""),
+          downloadUrl: String(d.data.downloadUrl || ""),
+          releaseNotes: String(d.data.releaseNotes || ""),
+          link: String(d.data.link || ""),
+          vipEvent: String(d.data.vipEvent || ""),
+          read: Boolean(d.data.read),
+          readAt: toIsoStringSafe(d.data.readAt),
+          createdAt: toIsoStringSafe(d.data.createdAt)
+        }))
+        .sort((a, b) => (Date.parse(b.createdAt || "0") || 0) - (Date.parse(a.createdAt || "0") || 0));
+      return NextResponse.json({
+        notifications,
+        unreadCount: notifications.filter((n) => !n.read).length
+      });
+    }
     return jsonError("FIREBASE_ADMIN_NOT_CONFIGURED", "Notification inbox API requires Firebase Admin credentials.", 503);
   }
 

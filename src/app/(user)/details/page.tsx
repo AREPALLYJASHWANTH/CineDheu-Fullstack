@@ -6,6 +6,11 @@ import { useSearchParams } from "next/navigation";
 import { Bookmark, Check, Crown, Download, Film, MessageSquare, Play, Share2, Star, Tv } from "lucide-react";
 import type { DetailsResponse, EpisodesResponse, StreamsResponse } from "@/lib/schemas/catalogue";
 import { useAuth } from "@/lib/client/auth-context";
+import {
+  fetchDetailsWithFallback,
+  fetchEpisodesWithFallback,
+  fetchStreamsWithFallback
+} from "@/lib/client/catalogue-fetch";
 import { useLibrary } from "@/lib/client/library-store";
 import { getYoutubeId, isSeriesType, mediaTypeLabel, stableMediaId } from "@/lib/utils";
 import { PosterRow } from "@/components/shared/poster-row";
@@ -61,17 +66,15 @@ function DetailsInner() {
     setLoading(true);
     setError("");
     try {
-      const [detRes, epRes, revRes] = await Promise.all([
-        authFetch(`/api/catalogue/details?url=${encodeURIComponent(contentUrl)}`),
-        authFetch(`/api/catalogue/episodes?url=${encodeURIComponent(contentUrl)}`).catch(() => null),
+      const [detJson, epJson, revRes] = await Promise.all([
+        fetchDetailsWithFallback(authFetch, contentUrl),
+        fetchEpisodesWithFallback(authFetch, contentUrl).catch(() => null),
         authFetch(`/api/user/reviews?mediaId=${encodeURIComponent(stableMediaId(contentUrl))}`).catch(() => null)
       ]);
-      const detJson = await detRes.json();
-      if (!detRes.ok) throw new Error(detJson?.error?.message || "Could not load details.");
       setDetails(detJson);
 
-      if (epRes && epRes.ok) {
-        setEpisodes(await epRes.json());
+      if (epJson) {
+        setEpisodes(epJson);
       }
       if (revRes && revRes.ok) {
         const revJson = await revRes.json();
@@ -97,13 +100,7 @@ function DetailsInner() {
   const openDownloads = async (epId = "0") => {
     setDownloadModal({ open: true, loading: true, data: null, error: "" });
     try {
-      const res = await authFetch(
-        `/api/catalogue/streams?url=${encodeURIComponent(contentUrl)}&ep=${encodeURIComponent(epId)}`
-      );
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json?.error?.message || "Downloads are locked or unavailable.");
-      }
+      const json = await fetchStreamsWithFallback(authFetch, contentUrl, epId);
       setDownloadModal({ open: true, loading: false, data: json, error: "" });
     } catch (err) {
       setDownloadModal({

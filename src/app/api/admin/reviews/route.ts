@@ -3,7 +3,8 @@ import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import { z } from "zod";
 import { jsonError, requireAdmin } from "@/lib/auth/server";
 import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
-import { writeAdminAudit } from "@/services/audit";
+import { fsRestDeleteDoc, fsRestListCollection, fsRestPatchDoc } from "@/lib/firebase/firestore-rest";
+import { writeAdminAudit, writeAdminAuditViaRest } from "@/services/audit";
 import { toIsoStringSafe } from "@/lib/utils";
 
 const ModerateReviewSchema = z.object({
@@ -47,7 +48,26 @@ export async function GET(request: NextRequest) {
   const authRes = await requireAdmin(request);
   if (authRes.error) return authRes.error;
   if (!isFirebaseAdminConfigured()) {
-    return jsonError("FIREBASE_ADMIN_NOT_CONFIGURED", "Firebase Admin SDK is required.", 503);
+    if (!authRes.actor.bearerToken) {
+      return jsonError("FIREBASE_ADMIN_NOT_CONFIGURED", "Firebase Admin SDK is required.", 503);
+    }
+    const docs = await fsRestListCollection("reviews", authRes.actor.bearerToken, 300).catch(() => []);
+    const reviews = docs.map((d) => ({
+      id: d.id,
+      mediaId: String(d.data.mediaId || ""),
+      contentUrl: String(d.data.contentUrl || ""),
+      title: String(d.data.title || ""),
+      uid: String(d.data.uid || ""),
+      authorName: String(d.data.authorName || ""),
+      authorIsVip: Boolean(d.data.authorIsVip),
+      rating: Number(d.data.rating || 0),
+      comment: String(d.data.comment || ""),
+      status: String(d.data.status || "pending"),
+      moderatedBy: d.data.moderatedBy || null,
+      createdAt: toIsoStringSafe(d.data.createdAt),
+      updatedAt: toIsoStringSafe(d.data.updatedAt)
+    }));
+    return NextResponse.json({ reviews });
   }
 
   const db = getAdminDb();
@@ -84,7 +104,33 @@ export async function PATCH(request: NextRequest) {
   const authRes = await requireAdmin(request, { requireCsrfForCookie: true });
   if (authRes.error) return authRes.error;
   if (!isFirebaseAdminConfigured()) {
-    return jsonError("FIREBASE_ADMIN_NOT_CONFIGURED", "Firebase Admin SDK is required.", 503);
+    if (!authRes.actor.bearerToken) {
+      return jsonError("FIREBASE_ADMIN_NOT_CONFIGURED", "Firebase Admin SDK is required.", 503);
+    }
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonError("INVALID_JSON", "Invalid JSON payload.", 422);
+    }
+    const parsed = ModerateReviewSchema.safeParse(body);
+    if (!parsed.success) {
+      return jsonError("VALIDATION_ERROR", "Invalid review moderation payload.", 422);
+    }
+    const nowIso = new Date().toISOString();
+    await fsRestPatchDoc(
+      `reviews/${parsed.data.id}`,
+      { status: parsed.data.status, moderatedBy: authRes.actor.uid, moderatedAt: nowIso, updatedAt: nowIso },
+      authRes.actor.bearerToken
+    );
+    await writeAdminAuditViaRest(authRes.actor.bearerToken, {
+      actorUid: authRes.actor.uid,
+      actorEmail: authRes.actor.email,
+      action: "review.moderate",
+      entity: parsed.data.id,
+      after: { status: parsed.data.status }
+    });
+    return NextResponse.json({ ok: true, id: parsed.data.id, status: parsed.data.status });
   }
 
   let body: unknown;
@@ -136,13 +182,23 @@ export async function PATCH(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const authRes = await requireAdmin(request, { requireCsrfForCookie: true });
   if (authRes.error) return authRes.error;
-  if (!isFirebaseAdminConfigured()) {
-    return jsonError("FIREBASE_ADMIN_NOT_CONFIGURED", "Firebase Admin SDK is required.", 503);
-  }
-
   const { searchParams } = new URL(request.url);
   const id = (searchParams.get("id") || "").trim();
   if (!id) return jsonError("VALIDATION_ERROR", "Review id is required.", 422);
+
+  if (!isFirebaseAdminConfigured()) {
+    if (!authRes.actor.bearerToken) {
+      return jsonError("FIREBASE_ADMIN_NOT_CONFIGURED", "Firebase Admin SDK is required.", 503);
+    }
+    await fsRestDeleteDoc(`reviews/${id}`, authRes.actor.bearerToken);
+    await writeAdminAuditViaRest(authRes.actor.bearerToken, {
+      actorUid: authRes.actor.uid,
+      actorEmail: authRes.actor.email,
+      action: "review.delete",
+      entity: id
+    });
+    return NextResponse.json({ ok: true });
+  }
 
   const db = getAdminDb();
   const ref = db.collection("reviews").doc(id);

@@ -3,7 +3,14 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getAdminAuth, getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import { FieldValue } from "firebase-admin/firestore";
-import { checkRateLimit, getClientIp, jsonError, resolveActorFromRequest, verifyCsrfHeader } from "@/lib/auth/server";
+import {
+  checkRateLimit,
+  getClientIp,
+  jsonError,
+  resolveActorFromRequest,
+  verifyCsrfHeader,
+  verifyFirebaseBearerWithPublicCerts
+} from "@/lib/auth/server";
 import { CSRF_COOKIE_NAME, SESSION_COOKIE_NAME } from "@/lib/constants";
 
 const SessionRequestSchema = z.object({
@@ -17,14 +24,6 @@ export async function POST(request: NextRequest) {
     return jsonError("RATE_LIMITED", "Too many authentication attempts. Please wait.", 429);
   }
 
-  if (!isFirebaseAdminConfigured()) {
-    return jsonError(
-      "FIREBASE_ADMIN_NOT_CONFIGURED",
-      "Server session cookies require Firebase Admin SDK credentials.",
-      503
-    );
-  }
-
   let body: unknown;
   try {
     body = await request.json();
@@ -35,6 +34,23 @@ export async function POST(request: NextRequest) {
   const parsed = SessionRequestSchema.safeParse(body);
   if (!parsed.success) {
     return jsonError("VALIDATION_ERROR", "Valid Firebase ID token is required.", 422);
+  }
+
+  if (!isFirebaseAdminConfigured()) {
+    try {
+      const decoded = await verifyFirebaseBearerWithPublicCerts(parsed.data.idToken);
+      const isAdmin = decoded.admin === true || decoded.role === "admin";
+      return NextResponse.json({
+        ok: true,
+        mode: "bearer_verified",
+        uid: String(decoded.uid || ""),
+        email: String(decoded.email || ""),
+        role: isAdmin ? "admin" : "user",
+        isAdmin
+      });
+    } catch {
+      return jsonError("UNAUTHENTICATED", "Could not establish authenticated session.", 401);
+    }
   }
 
   try {

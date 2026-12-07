@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Check, Crown, RefreshCw } from "lucide-react";
 import { useAuth } from "@/lib/client/auth-context";
+import { fetchHomeWithFallback } from "@/lib/client/catalogue-fetch";
 import { Button, Card, ErrorBanner } from "@/components/shared/ui";
 import { toast } from "sonner";
 
@@ -30,9 +31,34 @@ export default function AdminPlatformsPage() {
       const res = await authFetch("/api/admin/platforms", { cache: "no-store" });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error?.message || "Failed to load platforms.");
-      setOtt(json.ott || []);
-      setGenres(json.genres || []);
-      setLanguages(json.languages || []);
+      let nextOtt: DiscoveryItem[] = json.ott || [];
+      let nextGenres: DiscoveryItem[] = json.genres || [];
+      let nextLangs: DiscoveryItem[] = json.languages || [];
+      if (!nextOtt.length && !nextGenres.length) {
+        const home = await fetchHomeWithFallback(null).catch(() => null);
+        if (home) {
+          const vipSet = new Set((json.vipCategories || []).map((c: string) => c.toLowerCase()));
+          nextOtt = home.ottPlatforms.map((p) => ({
+            name: p.name,
+            slug: p.slug,
+            visible: true,
+            vipOnly: vipSet.has(p.slug.toLowerCase()) || vipSet.has(p.name.toLowerCase())
+          }));
+          nextGenres = home.genres.map((g) => ({
+            name: g.name,
+            visible: true,
+            vipOnly: vipSet.has(g.name.toLowerCase())
+          }));
+          nextLangs = home.languages.map((l) => ({
+            name: l.name,
+            visible: true,
+            vipOnly: vipSet.has(l.name.toLowerCase())
+          }));
+        }
+      }
+      setOtt(nextOtt);
+      setGenres(nextGenres);
+      setLanguages(nextLangs);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load.");
     } finally {

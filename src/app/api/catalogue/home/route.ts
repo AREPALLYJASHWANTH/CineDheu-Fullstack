@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { enforceMaintenanceGate, getPublicAppConfig } from "@/services/maintenance";
-import { fetchHomeCatalogue, UpstreamApiError } from "@/lib/api/catalogue";
+import { fetchHomeCatalogue, isUpstreamWafOrTransient, UpstreamApiError } from "@/lib/api/catalogue";
 import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import { jsonError } from "@/lib/auth/server";
 import type { CatalogueItem, HomeResponse } from "@/lib/schemas/catalogue";
@@ -191,6 +191,31 @@ export async function GET(request: NextRequest) {
     });
   } catch (err) {
     if (err instanceof UpstreamApiError) {
+      if (isUpstreamWafOrTransient(err)) {
+        const cfg = await getPublicAppConfig().catch(() => null);
+        return NextResponse.json(
+          {
+            error: { code: "UPSTREAM_WAF_BLOCKED", message: err.message },
+            upstreamStatus: err.status,
+            fallbackAllowed: true,
+            ott: ott || null,
+            appConfigRules: cfg
+              ? {
+                  hiddenSections: cfg.hiddenSections,
+                  sectionOrder: cfg.sectionOrder,
+                  hiddenOtt: cfg.hiddenOtt,
+                  ottOrder: cfg.ottOrder,
+                  hiddenGenres: cfg.hiddenGenres,
+                  genreOrder: cfg.genreOrder,
+                  hiddenLanguages: cfg.hiddenLanguages,
+                  languageOrder: cfg.languageOrder,
+                  vipCategories: cfg.vipCategories
+                }
+              : null
+          },
+          { status: 502 }
+        );
+      }
       return jsonError(err.code, err.message, err.status);
     }
     return jsonError("CATALOGUE_ERROR", "Could not load home catalogue.", 502);

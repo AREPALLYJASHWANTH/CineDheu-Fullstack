@@ -6,6 +6,11 @@ import { useSearchParams } from "next/navigation";
 import { Download, Play } from "lucide-react";
 import type { EpisodesResponse, StreamsResponse } from "@/lib/schemas/catalogue";
 import { useAuth } from "@/lib/client/auth-context";
+import {
+  CatalogueHttpError,
+  fetchEpisodesWithFallback,
+  fetchStreamsWithFallback
+} from "@/lib/client/catalogue-fetch";
 import { VideoPlayer } from "@/components/user/video-player";
 import { VipUpgradeWall } from "@/components/shared/vip-upgrade-wall";
 import { Button, ErrorBanner } from "@/components/shared/ui";
@@ -33,26 +38,22 @@ function WatchInner() {
     setError("");
     setVipBlockedReason(null);
     try {
-      const [stRes, epRes] = await Promise.all([
-        authFetch(`/api/catalogue/streams?url=${encodeURIComponent(contentUrl)}&ep=${encodeURIComponent(ep)}`),
+      const [stJson, epJson] = await Promise.all([
+        fetchStreamsWithFallback(authFetch, contentUrl, ep),
         ep && ep !== "0"
-          ? authFetch(`/api/catalogue/episodes?url=${encodeURIComponent(contentUrl)}`).catch(() => null)
+          ? fetchEpisodesWithFallback(authFetch, contentUrl).catch(() => null)
           : Promise.resolve(null)
       ]);
-      const stJson = await stRes.json();
-      if (stRes.status === 401 || stRes.status === 403 || stJson?.vipLocked) {
-        setVipBlockedReason(stJson?.error?.message || "VIP membership required to play this content.");
+      setStreams(stJson as StreamsResponse);
+      if (epJson) {
+        setEpisodes(epJson);
+      }
+    } catch (err) {
+      if (err instanceof CatalogueHttpError && (err.status === 401 || err.status === 403 || err.vipLocked)) {
+        setVipBlockedReason(err.message);
         setLoading(false);
         return;
       }
-      if (!stRes.ok) {
-        throw new Error(stJson?.error?.message || `Could not load streams (HTTP ${stRes.status}).`);
-      }
-      setStreams(stJson as StreamsResponse);
-      if (epRes && epRes.ok) {
-        setEpisodes(await epRes.json());
-      }
-    } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load player.");
     } finally {
       setLoading(false);

@@ -3,10 +3,11 @@ import { FieldValue } from "firebase-admin/firestore";
 import { z } from "zod";
 import { jsonError, requireAdmin } from "@/lib/auth/server";
 import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
+import { fsRestCreateDoc, fsRestPatchDoc } from "@/lib/firebase/firestore-rest";
 import { fetchHomeCatalogue } from "@/lib/api/catalogue";
 import { getPublicAppConfig, invalidateMaintenanceCache } from "@/services/maintenance";
 import type { HomeResponse } from "@/lib/schemas/catalogue";
-import { writeAdminAudit } from "@/services/audit";
+import { writeAdminAudit, writeAdminAuditViaRest } from "@/services/audit";
 
 const PlatformsPatchSchema = z.object({
   hiddenOtt: z.array(z.string()).optional(),
@@ -58,9 +59,6 @@ export async function GET(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   const authRes = await requireAdmin(request, { requireCsrfForCookie: true });
   if (authRes.error) return authRes.error;
-  if (!isFirebaseAdminConfigured()) {
-    return jsonError("FIREBASE_ADMIN_NOT_CONFIGURED", "Firebase Admin SDK is required.", 503);
-  }
 
   let body: unknown;
   try {
@@ -72,6 +70,43 @@ export async function PATCH(request: NextRequest) {
   const parsed = PlatformsPatchSchema.safeParse(body);
   if (!parsed.success) {
     return jsonError("VALIDATION_ERROR", "Invalid platforms payload.", 422);
+  }
+
+  if (!isFirebaseAdminConfigured()) {
+    if (!authRes.actor.bearerToken) {
+      return jsonError("FIREBASE_ADMIN_NOT_CONFIGURED", "Firebase Admin SDK is required.", 503);
+    }
+    const cfg = await getPublicAppConfig();
+    await fsRestPatchDoc(
+      "appConfig/public",
+      {
+        ...parsed.data,
+        updatedAt: new Date().toISOString(),
+        updatedBy: authRes.actor.uid
+      },
+      authRes.actor.bearerToken
+    ).catch(async () => {
+      await fsRestCreateDoc(
+        "appConfig",
+        {
+          ...cfg,
+          ...parsed.data,
+          updatedAt: new Date().toISOString(),
+          updatedBy: authRes.actor.uid
+        },
+        authRes.actor.bearerToken!,
+        "public"
+      );
+    });
+    invalidateMaintenanceCache();
+    await writeAdminAuditViaRest(authRes.actor.bearerToken, {
+      actorUid: authRes.actor.uid,
+      actorEmail: authRes.actor.email,
+      action: "platforms.update",
+      entity: "appConfig/public",
+      after: parsed.data
+    });
+    return NextResponse.json({ ok: true });
   }
 
   const db = getAdminDb();

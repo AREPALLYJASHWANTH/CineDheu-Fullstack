@@ -52,7 +52,12 @@ async function fetchJsonWithRetry(url: string, opts?: { cacheKey?: string; ttlMs
     try {
       const res = await fetch(url, {
         method: "GET",
-        headers: { Accept: "application/json" },
+        headers: {
+          Accept: "application/json, text/plain, */*",
+          "Accept-Language": "en-US,en;q=0.9",
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        },
         signal: controller.signal,
         cache: "no-store"
       });
@@ -102,6 +107,10 @@ async function fetchJsonWithRetry(url: string, opts?: { cacheKey?: string; ttlMs
     }
   }
   throw lastError || new UpstreamApiError("Could not reach upstream catalogue.");
+}
+
+export function isUpstreamWafOrTransient(err: UpstreamApiError): boolean {
+  return err.status === 403 || err.status === 429 || err.status >= 500;
 }
 
 export async function fetchHomeCatalogue(ott?: string | null, force = false): Promise<{

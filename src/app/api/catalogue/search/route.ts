@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { enforceMaintenanceGate } from "@/services/maintenance";
-import { fetchSearchCatalogue, UpstreamApiError } from "@/lib/api/catalogue";
+import { fetchSearchCatalogue, isUpstreamWafOrTransient, UpstreamApiError } from "@/lib/api/catalogue";
 import { checkRateLimit, getClientIp, jsonError } from "@/lib/auth/server";
 import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import { hashString, sanitizePlainText } from "@/lib/utils";
@@ -58,9 +58,22 @@ export async function GET(request: NextRequest) {
         });
     }
 
-    return NextResponse.json(data);
+    return NextResponse.json({
+      ...data,
+      fallbackSuggested: data.results.length === 0
+    });
   } catch (err) {
     if (err instanceof UpstreamApiError) {
+      if (isUpstreamWafOrTransient(err)) {
+        return NextResponse.json(
+          {
+            error: { code: "UPSTREAM_WAF_BLOCKED", message: err.message },
+            upstreamStatus: err.status,
+            fallbackAllowed: true
+          },
+          { status: 502 }
+        );
+      }
       return jsonError(err.code, err.message, err.status);
     }
     return jsonError("SEARCH_ERROR", "Search request failed.", 502);

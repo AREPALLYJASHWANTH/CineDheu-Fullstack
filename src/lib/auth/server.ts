@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { getAdminAuth, isFirebaseAdminConfigured } from "../firebase/admin";
-import { CSRF_COOKIE_NAME, SESSION_COOKIE_NAME } from "../constants";
+import { CSRF_COOKIE_NAME, PUBLIC_FIREBASE_CONFIG, SESSION_COOKIE_NAME } from "../constants";
 
 export interface AuthenticatedActor {
   uid: string;
@@ -11,6 +11,75 @@ export interface AuthenticatedActor {
   isAdmin: boolean;
   claims: Record<string, unknown>;
   authMethod: "bearer" | "session_cookie";
+  bearerToken?: string;
+}
+
+const GOOGLE_CERT_URL =
+  "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com";
+
+let cachedGoogleCerts: { certs: Record<string, string>; expiresAt: number } | null = null;
+
+async function getGoogleFirebasePublicCerts(): Promise<Record<string, string>> {
+  if (cachedGoogleCerts && Date.now() < cachedGoogleCerts.expiresAt) {
+    return cachedGoogleCerts.certs;
+  }
+  const res = await fetch(GOOGLE_CERT_URL, { signal: AbortSignal.timeout(8000) });
+  if (!res.ok) {
+    throw new Error(`Could not fetch Google Firebase public certs (HTTP ${res.status}).`);
+  }
+  const certs = (await res.json()) as Record<string, string>;
+  const cc = res.headers.get("cache-control") || "";
+  const maxAgeMatch = cc.match(/max-age=(\d+)/i);
+  const ttlMs = maxAgeMatch ? Math.max(60, Number(maxAgeMatch[1])) * 1000 : 3600_000;
+  cachedGoogleCerts = { certs, expiresAt: Date.now() + ttlMs };
+  return certs;
+}
+
+export async function verifyFirebaseBearerWithPublicCerts(
+  idToken: string
+): Promise<Record<string, unknown>> {
+  const parts = idToken.split(".");
+  if (parts.length !== 3) throw new Error("Malformed JWT.");
+  const [headerB64, payloadB64, sigB64] = parts;
+  const header = JSON.parse(Buffer.from(headerB64, "base64url").toString("utf8")) as Record<string, unknown>;
+  const payload = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf8")) as Record<string, unknown>;
+
+  if (header.alg !== "RS256" || typeof header.kid !== "string" || !header.kid) {
+    throw new Error("Unsupported JWT header.");
+  }
+
+  let certs = await getGoogleFirebasePublicCerts();
+  let pem = certs[header.kid];
+  if (!pem) {
+    cachedGoogleCerts = null;
+    certs = await getGoogleFirebasePublicCerts();
+    pem = certs[header.kid];
+  }
+  if (!pem) throw new Error("Unknown Firebase signing key.");
+
+  const verified = crypto.verify(
+    "RSA-SHA256",
+    Buffer.from(`${headerB64}.${payloadB64}`),
+    pem,
+    Buffer.from(sigB64, "base64url")
+  );
+  if (!verified) throw new Error("Invalid Firebase JWT signature.");
+
+  const projectId = PUBLIC_FIREBASE_CONFIG.projectId;
+  const nowSec = Math.floor(Date.now() / 1000);
+  const exp = Number(payload.exp || 0);
+  const iat = Number(payload.iat || 0);
+  const sub = String(payload.sub || "");
+  if (!sub) throw new Error("Missing JWT subject.");
+  if (payload.aud !== projectId) throw new Error("JWT audience mismatch.");
+  if (payload.iss !== `https://securetoken.google.com/${projectId}`) throw new Error("JWT issuer mismatch.");
+  if (!Number.isFinite(exp) || exp <= nowSec) throw new Error("JWT expired.");
+  if (!Number.isFinite(iat) || iat > nowSec + 300) throw new Error("JWT issued-at invalid.");
+
+  return {
+    ...payload,
+    uid: sub
+  };
 }
 
 export function jsonError(code: string, message: string, status: number, extra?: Record<string, unknown>) {
@@ -54,7 +123,8 @@ function getVerifier(): TokenVerifier | null {
 
 function extractActorFromClaims(
   decoded: Record<string, unknown>,
-  authMethod: "bearer" | "session_cookie"
+  authMethod: "bearer" | "session_cookie",
+  bearerToken?: string
 ): AuthenticatedActor {
   const isAdmin = decoded.admin === true || decoded.role === "admin";
   return {
@@ -64,7 +134,8 @@ function extractActorFromClaims(
     role: isAdmin ? "admin" : "user",
     isAdmin,
     claims: decoded,
-    authMethod
+    authMethod,
+    bearerToken
   };
 }
 
@@ -89,12 +160,12 @@ export async function resolveActorFromRequest(
   }
 
   const verifier = getVerifier();
-  if (!verifier) {
+  if (!verifier && !bearerToken) {
     return {
       actor: null,
       error: jsonError(
         "FIREBASE_ADMIN_NOT_CONFIGURED",
-        "Server authentication verification requires Firebase Admin SDK credentials.",
+        "Session cookie verification requires Firebase Admin SDK credentials.",
         503
       )
     };
@@ -102,8 +173,10 @@ export async function resolveActorFromRequest(
 
   try {
     if (bearerToken) {
-      const decoded = await verifier.verifyIdToken(bearerToken, true);
-      const actor = extractActorFromClaims(decoded, "bearer");
+      const decoded = verifier
+        ? await verifier.verifyIdToken(bearerToken, true)
+        : await verifyFirebaseBearerWithPublicCerts(bearerToken);
+      const actor = extractActorFromClaims(decoded, "bearer", bearerToken);
       if (!actor.uid) {
         return {
           actor: null,
@@ -113,7 +186,7 @@ export async function resolveActorFromRequest(
       return { actor };
     }
 
-    const decoded = await verifier.verifySessionCookie(sessionCookie, true);
+    const decoded = await verifier!.verifySessionCookie(sessionCookie, true);
     const actor = extractActorFromClaims(decoded, "session_cookie");
     if (!actor.uid) {
       return {

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Activity, Copy, ExternalLink, RefreshCw, Server } from "lucide-react";
 import { useAuth } from "@/lib/client/auth-context";
 import type { CatalogueItem, EpisodesResponse, StreamsResponse } from "@/lib/schemas/catalogue";
+import { fetchEpisodesWithFallback, fetchHomeWithFallback, fetchStreamsWithFallback } from "@/lib/client/catalogue-fetch";
 import { Badge, Button, Card, ErrorBanner } from "@/components/shared/ui";
 import { toast } from "sonner";
 
@@ -26,7 +27,11 @@ export default function AdminStreamsPage() {
       const res = await authFetch("/api/admin/catalogue", { cache: "no-store" });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error?.message || "Failed to load titles.");
-      const list = (json.items || []) as CatalogueItem[];
+      let list = (json.items || []) as CatalogueItem[];
+      if (!list.length) {
+        const home = await fetchHomeWithFallback(null).catch(() => null);
+        if (home) list = home.sections.flatMap((s) => s.items);
+      }
       setCatalogue(list);
       if (list[0] && !selected) await inspectTitle(list[0]);
     } catch (err) {
@@ -40,24 +45,15 @@ export default function AdminStreamsPage() {
     setSelected(item);
     setProbeResults({});
     try {
-      const epRes = await authFetch(`/api/catalogue/episodes?url=${encodeURIComponent(item.link)}`);
-      let epJson: EpisodesResponse | null = null;
-      if (epRes.ok) {
-        epJson = await epRes.json();
-        setEpisodes(epJson);
-      } else {
-        setEpisodes(null);
-      }
+      const epJson = await fetchEpisodesWithFallback(authFetch, item.link).catch(() => null);
+      setEpisodes(epJson);
       const targetEp =
         epId ||
         epJson?.seasons?.[0]?.episodes?.[0]?.id ||
         epJson?.episodes?.[0]?.id ||
         "0";
-      const stRes = await authFetch(
-        `/api/catalogue/streams?url=${encodeURIComponent(item.link)}&ep=${encodeURIComponent(targetEp)}`
-      );
-      if (stRes.ok) setStreams(await stRes.json());
-      else setStreams(null);
+      const stJson = await fetchStreamsWithFallback(authFetch, item.link, targetEp).catch(() => null);
+      setStreams(stJson);
     } catch {
       toast.error("Could not load streams for selected title.");
     }

@@ -3,11 +3,12 @@ import { FieldValue } from "firebase-admin/firestore";
 import { z } from "zod";
 import { jsonError, requireAdmin } from "@/lib/auth/server";
 import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
+import { fsRestCreateDoc, fsRestDeleteDoc, fsRestListCollection, fsRestPatchDoc } from "@/lib/firebase/firestore-rest";
 import { fetchHomeCatalogue } from "@/lib/api/catalogue";
 import { CatalogueOverrideInputSchema } from "@/lib/schemas/admin";
 import type { HomeResponse } from "@/lib/schemas/catalogue";
 import { dedupeByLink } from "@/lib/schemas/catalogue";
-import { writeAdminAudit, writeVipAudit } from "@/services/audit";
+import { writeAdminAudit, writeAdminAuditViaRest, writeVipAudit } from "@/services/audit";
 import { hashString } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -65,6 +66,22 @@ export async function GET(request: NextRequest) {
     customSnap.forEach((d) => {
       customItems.push({ id: d.id, ...d.data() });
     });
+  } else if (authRes.actor.bearerToken) {
+    const token = authRes.actor.bearerToken;
+    const [ovDocs, entDocs, customDocs] = await Promise.all([
+      fsRestListCollection("catalogueOverrides", token, 300).catch(() => []),
+      fsRestListCollection("contentEntitlements", token, 300).catch(() => []),
+      fsRestListCollection("customCatalogue", token, 300).catch(() => [])
+    ]);
+    ovDocs.forEach((d) => {
+      overrides[String(d.data.contentUrl || d.id)] = { id: d.id, ...d.data };
+    });
+    entDocs.forEach((d) => {
+      entitlements[String(d.data.contentUrl || d.id)] = { id: d.id, ...d.data };
+    });
+    customDocs.forEach((d) => {
+      customItems.push({ id: d.id, ...d.data });
+    });
   }
 
   return NextResponse.json({
@@ -78,8 +95,70 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const authRes = await requireAdmin(request, { requireCsrfForCookie: true });
   if (authRes.error) return authRes.error;
+
   if (!isFirebaseAdminConfigured()) {
-    return jsonError("FIREBASE_ADMIN_NOT_CONFIGURED", "Firebase Admin SDK is required.", 503);
+    if (!authRes.actor.bearerToken) {
+      return jsonError("FIREBASE_ADMIN_NOT_CONFIGURED", "Firebase Admin SDK is required.", 503);
+    }
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonError("INVALID_JSON", "Invalid JSON payload.", 422);
+    }
+    const parsed = CustomTitleSchema.safeParse(body);
+    if (!parsed.success) {
+      return jsonError("VALIDATION_ERROR", parsed.error.issues[0]?.message || "Invalid title payload.", 422);
+    }
+    const id = hashString(parsed.data.link);
+    const nowIso = new Date().toISOString();
+    const token = authRes.actor.bearerToken;
+    await fsRestPatchDoc(
+      `customCatalogue/${id}`,
+      { ...parsed.data, id, createdAt: nowIso, updatedAt: nowIso, updatedBy: authRes.actor.uid },
+      token
+    ).catch(async () => {
+      await fsRestCreateDoc(
+        "customCatalogue",
+        { ...parsed.data, id, createdAt: nowIso, updatedAt: nowIso, updatedBy: authRes.actor.uid },
+        token,
+        id
+      );
+    });
+    await fsRestPatchDoc(
+      `contentEntitlements/${id}`,
+      {
+        contentId: id,
+        contentUrl: parsed.data.link,
+        contentType: parsed.data.type === "series" ? "series" : "movie",
+        accessLevel: parsed.data.accessLevel,
+        updatedAt: nowIso,
+        updatedBy: authRes.actor.uid
+      },
+      token
+    ).catch(async () => {
+      await fsRestCreateDoc(
+        "contentEntitlements",
+        {
+          contentId: id,
+          contentUrl: parsed.data.link,
+          contentType: parsed.data.type === "series" ? "series" : "movie",
+          accessLevel: parsed.data.accessLevel,
+          updatedAt: nowIso,
+          updatedBy: authRes.actor.uid
+        },
+        token,
+        id
+      );
+    });
+    await writeAdminAuditViaRest(token, {
+      actorUid: authRes.actor.uid,
+      actorEmail: authRes.actor.email,
+      action: "catalogue.create",
+      entity: parsed.data.link,
+      after: parsed.data
+    });
+    return NextResponse.json({ ok: true, id });
   }
 
   let body: unknown;
@@ -184,15 +263,106 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   const authRes = await requireAdmin(request, { requireCsrfForCookie: true });
   if (authRes.error) return authRes.error;
-  if (!isFirebaseAdminConfigured()) {
-    return jsonError("FIREBASE_ADMIN_NOT_CONFIGURED", "Firebase Admin SDK is required.", 503);
-  }
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
     return jsonError("INVALID_JSON", "Invalid JSON payload.", 422);
+  }
+
+  if (!isFirebaseAdminConfigured()) {
+    if (!authRes.actor.bearerToken) {
+      return jsonError("FIREBASE_ADMIN_NOT_CONFIGURED", "Firebase Admin SDK is required.", 503);
+    }
+    const token = authRes.actor.bearerToken;
+    const nowIso = new Date().toISOString();
+    if (body && typeof body === "object" && "action" in body && "links" in body) {
+      const bulkParsed = BulkActionSchema.safeParse(body);
+      if (!bulkParsed.success) {
+        return jsonError("VALIDATION_ERROR", "Invalid bulk action payload.", 422);
+      }
+      const { links, action } = bulkParsed.data;
+      for (const link of links) {
+        const id = hashString(link);
+        if (action === "clear") {
+          await Promise.all([
+            fsRestDeleteDoc(`catalogueOverrides/${id}`, token).catch(() => {}),
+            fsRestDeleteDoc(`contentEntitlements/${id}`, token).catch(() => {})
+          ]);
+        } else if (action === "vip_only" || action === "free") {
+          await fsRestPatchDoc(`catalogueOverrides/${id}`, { contentUrl: link, accessLevel: action, updatedAt: nowIso, updatedBy: authRes.actor.uid }, token).catch(async () => {
+            await fsRestCreateDoc("catalogueOverrides", { contentUrl: link, accessLevel: action, updatedAt: nowIso, updatedBy: authRes.actor.uid }, token, id);
+          });
+          await fsRestPatchDoc(`contentEntitlements/${id}`, { contentId: id, contentUrl: link, accessLevel: action, updatedAt: nowIso, updatedBy: authRes.actor.uid }, token).catch(async () => {
+            await fsRestCreateDoc("contentEntitlements", { contentId: id, contentUrl: link, accessLevel: action, updatedAt: nowIso, updatedBy: authRes.actor.uid }, token, id);
+          });
+        } else {
+          const patch =
+            action === "feature" ? { featured: true } : action === "unfeature" ? { featured: false } : action === "hide" ? { hidden: true } : { hidden: false };
+          await fsRestPatchDoc(`catalogueOverrides/${id}`, { contentUrl: link, ...patch, updatedAt: nowIso, updatedBy: authRes.actor.uid }, token).catch(async () => {
+            await fsRestCreateDoc("catalogueOverrides", { contentUrl: link, ...patch, updatedAt: nowIso, updatedBy: authRes.actor.uid }, token, id);
+          });
+        }
+      }
+      await writeAdminAuditViaRest(token, {
+        actorUid: authRes.actor.uid,
+        actorEmail: authRes.actor.email,
+        action: `catalogue.bulk.${action}`,
+        entity: `${links.length} titles`,
+        after: { action, count: links.length }
+      });
+      return NextResponse.json({ ok: true, count: links.length });
+    }
+
+    const parsed = CatalogueOverrideInputSchema.safeParse(body);
+    if (!parsed.success) {
+      return jsonError("VALIDATION_ERROR", parsed.error.issues[0]?.message || "Invalid override payload.", 422);
+    }
+    const id = hashString(parsed.data.contentUrl);
+    await fsRestPatchDoc(`catalogueOverrides/${id}`, { ...parsed.data, updatedAt: nowIso, updatedBy: authRes.actor.uid }, token).catch(async () => {
+      await fsRestCreateDoc("catalogueOverrides", { ...parsed.data, updatedAt: nowIso, updatedBy: authRes.actor.uid }, token, id);
+    });
+    if (parsed.data.accessLevel || parsed.data.vipSeasonNumbers || parsed.data.vipEpisodeIds) {
+      await fsRestPatchDoc(
+        `contentEntitlements/${id}`,
+        {
+          contentId: id,
+          contentUrl: parsed.data.contentUrl,
+          contentType: parsed.data.type === "series" ? "series" : "movie",
+          accessLevel: parsed.data.accessLevel || "free",
+          vipSeasonNumbers: parsed.data.vipSeasonNumbers || [],
+          vipEpisodeIds: parsed.data.vipEpisodeIds || [],
+          updatedAt: nowIso,
+          updatedBy: authRes.actor.uid
+        },
+        token
+      ).catch(async () => {
+        await fsRestCreateDoc(
+          "contentEntitlements",
+          {
+            contentId: id,
+            contentUrl: parsed.data.contentUrl,
+            contentType: parsed.data.type === "series" ? "series" : "movie",
+            accessLevel: parsed.data.accessLevel || "free",
+            vipSeasonNumbers: parsed.data.vipSeasonNumbers || [],
+            vipEpisodeIds: parsed.data.vipEpisodeIds || [],
+            updatedAt: nowIso,
+            updatedBy: authRes.actor.uid
+          },
+          token,
+          id
+        );
+      });
+    }
+    await writeAdminAuditViaRest(token, {
+      actorUid: authRes.actor.uid,
+      actorEmail: authRes.actor.email,
+      action: "catalogue.override",
+      entity: parsed.data.contentUrl,
+      after: parsed.data
+    });
+    return NextResponse.json({ ok: true, id });
   }
 
   const db = getAdminDb();
@@ -314,14 +484,30 @@ export async function PATCH(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const authRes = await requireAdmin(request, { requireCsrfForCookie: true });
   if (authRes.error) return authRes.error;
-  if (!isFirebaseAdminConfigured()) {
-    return jsonError("FIREBASE_ADMIN_NOT_CONFIGURED", "Firebase Admin SDK is required.", 503);
-  }
   const { searchParams } = new URL(request.url);
   const url = searchParams.get("url") || "";
   if (!url) return jsonError("VALIDATION_ERROR", "url query parameter is required.", 422);
-
   const id = hashString(url);
+
+  if (!isFirebaseAdminConfigured()) {
+    if (!authRes.actor.bearerToken) {
+      return jsonError("FIREBASE_ADMIN_NOT_CONFIGURED", "Firebase Admin SDK is required.", 503);
+    }
+    const token = authRes.actor.bearerToken;
+    await Promise.all([
+      fsRestDeleteDoc(`customCatalogue/${id}`, token).catch(() => {}),
+      fsRestDeleteDoc(`catalogueOverrides/${id}`, token).catch(() => {}),
+      fsRestDeleteDoc(`contentEntitlements/${id}`, token).catch(() => {})
+    ]);
+    await writeAdminAuditViaRest(token, {
+      actorUid: authRes.actor.uid,
+      actorEmail: authRes.actor.email,
+      action: "catalogue.delete",
+      entity: url
+    });
+    return NextResponse.json({ ok: true });
+  }
+
   const db = getAdminDb();
   await Promise.all([
     db.collection("customCatalogue").doc(id).delete().catch(() => {}),
