@@ -3,11 +3,17 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Compass, Crown, Info, Play, Sparkles, Star, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Compass, Crown, Info, Play, Sparkles, Star, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import type { CatalogueItem, HomeResponse } from "@/lib/schemas/catalogue";
 import { useAuth } from "@/lib/client/auth-context";
 import { fetchHomeWithFallback } from "@/lib/client/catalogue-fetch";
 import { useLibrary } from "@/lib/client/library-store";
+import {
+  applyRecommendationFeedback,
+  normalizeRecommendationFeedback,
+  restoreHiddenRecommendations,
+  scoreRecommendation
+} from "@/lib/recommendation-feedback";
 import { cleanDisplayTitle, isAdultCatalogueItem, isSeriesType, mediaTypeLabel, shortQuality } from "@/lib/utils";
 import { HorizontalSliderRail, PosterRow } from "@/components/shared/poster-row";
 import { Button, ErrorBanner, SkeletonCard } from "@/components/shared/ui";
@@ -34,7 +40,7 @@ function OttLogoThumb({ name, logoUrl }: { name: string; logoUrl: string }) {
 
 export default function HomePage() {
   const { user, appConfig, authFetch, openAuthModal } = useAuth();
-  const { watchlist, progress, prefs, removeProgress } = useLibrary();
+  const { watchlist, progress, prefs, removeProgress, updatePrefs } = useLibrary();
   const [heroIndex, setHeroIndex] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
   const [showWelcomeBar, setShowWelcomeBar] = useState(false);
@@ -73,9 +79,24 @@ export default function HomePage() {
     .filter((p) => p.watched !== true && p.durationMs > 0 && p.positionMs / p.durationMs < 0.95 && p.positionMs > 10000)
     .slice(0, 10);
 
+  const recommendationFeedback = normalizeRecommendationFeedback(prefs);
+  const hiddenRecommendationLinks = recommendationFeedback.hiddenRecommendationLinks;
+  const likedRecommendationLinks = recommendationFeedback.likedRecommendationLinks;
+
   const recommendedForYou = useMemo(() => {
     const historyTokens = new Set<string>();
     const watchedLinks = new Set<string>();
+    const hiddenLinks = new Set(hiddenRecommendationLinks);
+    const likedLinks = new Set(likedRecommendationLinks);
+    const likedTokens = new Set<string>();
+
+    const addTokens = (value: string, target: Set<string>, minLength = 0) => {
+      value.split(/[,/|]+/).forEach((tok) => {
+        const clean = tok.trim().toLowerCase();
+        if (clean.length > minLength) target.add(clean);
+      });
+    };
+
     progress.forEach((p) => {
       if (p.contentUrl) watchedLinks.add(p.contentUrl);
       if (p.mediaType) historyTokens.add(p.mediaType.toLowerCase());
@@ -83,26 +104,30 @@ export default function HomePage() {
     watchlist.forEach((w) => {
       if (w.contentUrl) watchedLinks.add(w.contentUrl);
       if (w.mediaType) historyTokens.add(w.mediaType.toLowerCase());
-      if (w.language) {
-        w.language.split(/[,/|]+/).forEach((tok) => {
-          const clean = tok.trim().toLowerCase();
-          if (clean.length > 2) historyTokens.add(clean);
-        });
-      }
+      if (w.language) addTokens(w.language, historyTokens, 2);
     });
+
+    const allItems = sections.flatMap((sec) => sec.items);
+    const likedItems = allItems.filter((item) => likedLinks.has(item.link));
+    for (const item of likedItems) {
+      if (item.type) {
+        const type = item.type.toLowerCase();
+        historyTokens.add(type);
+        likedTokens.add(type);
+      }
+      if (item.language) {
+        addTokens(item.language, historyTokens, 2);
+        addTokens(item.language, likedTokens, 2);
+      }
+    }
+
     if (!historyTokens.size) return [];
 
     const candidates = new Map<string, { item: CatalogueItem; score: number }>();
     for (const sec of sections) {
       for (const item of sec.items) {
-        if (watchedLinks.has(item.link)) continue;
-        let score = 0;
-        if (item.type && historyTokens.has(item.type.toLowerCase())) score += 2;
-        if (item.language) {
-          for (const tok of historyTokens) {
-            if (item.language.toLowerCase().includes(tok)) score += 2;
-          }
-        }
+        if (watchedLinks.has(item.link) || hiddenLinks.has(item.link)) continue;
+        const score = scoreRecommendation(item, historyTokens, likedTokens);
         if (score > 0 && !candidates.has(item.link)) {
           candidates.set(item.link, { item, score });
         }
@@ -112,7 +137,7 @@ export default function HomePage() {
       .sort((a, b) => b.score - a.score)
       .slice(0, 15)
       .map((x) => x.item);
-  }, [sections, progress, watchlist]);
+  }, [sections, progress, watchlist, hiddenRecommendationLinks, likedRecommendationLinks]);
 
   const promo = appConfig?.promoBanner;
 
@@ -463,13 +488,63 @@ export default function HomePage() {
       )}
 
       {/* Personalized Recommendations */}
-      {recommendedForYou.length > 0 && (
-        <PosterRow
-          title="Recommended For You"
-          subtitle="Picked from your watch history & bookmarks"
-          items={recommendedForYou}
-          seeAllHref="/browse"
-        />
+      {(recommendedForYou.length > 0 || hiddenRecommendationLinks.length > 0) && (
+        <div className="space-y-2">
+          {recommendedForYou.length > 0 ? (
+            <PosterRow
+              title="Recommended For You"
+              subtitle="Picked from your watch history, bookmarks & feedback"
+              items={recommendedForYou}
+              seeAllHref="/browse"
+              renderActions={(item) => {
+                const liked = likedRecommendationLinks.includes(item.link);
+                return (
+                  <div className="grid grid-cols-2 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => updatePrefs(applyRecommendationFeedback(recommendationFeedback, item.link, "more_like_this"))}
+                      aria-label={`More like ${item.title}`}
+                      aria-pressed={liked}
+                      className={`flex items-center justify-center gap-1 rounded-lg border px-1.5 py-1.5 text-[9px] font-bold transition ${
+                        liked
+                          ? "border-emerald-500/50 bg-emerald-500/15 text-emerald-300"
+                          : "border-white/10 bg-white/5 text-[#A1A1AA] hover:text-white"
+                      }`}
+                    >
+                      <ThumbsUp className="h-3 w-3" /> More
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updatePrefs(applyRecommendationFeedback(recommendationFeedback, item.link, "not_interested"))}
+                      aria-label={`Not interested in ${item.title}`}
+                      className="flex items-center justify-center gap-1 rounded-lg border border-white/10 bg-white/5 px-1.5 py-1.5 text-[9px] font-bold text-[#A1A1AA] transition hover:border-red-500/40 hover:text-red-300"
+                    >
+                      <ThumbsDown className="h-3 w-3" /> Skip
+                    </button>
+                  </div>
+                );
+              }}
+            />
+          ) : (
+            <section className="space-y-2.5">
+              <h2 className="font-display text-lg font-extrabold tracking-tight text-white md:text-xl">Recommended For You</h2>
+              <p className="rounded-xl border border-dashed border-white/10 p-4 text-xs text-[#A1A1AA]">
+                No current recommendations. Restore hidden titles or mark some titles as More Like This.
+              </p>
+            </section>
+          )}
+          {hiddenRecommendationLinks.length > 0 && (
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={() => updatePrefs(restoreHiddenRecommendations(recommendationFeedback))}
+                className="text-[11px] font-semibold text-[#A1A1AA] hover:text-[#E50936] hover:underline"
+              >
+                Restore hidden ({hiddenRecommendationLinks.length})
+              </button>
+            </div>
+          )}
+        </div>
       )}
 
       {/* Catalogue Sections */}

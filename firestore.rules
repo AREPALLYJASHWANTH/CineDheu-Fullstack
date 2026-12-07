@@ -97,8 +97,9 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly([
             'audioLanguage', 'subtitleLanguage', 'quality', 'autoplayNext',
             'subtitleFontScale', 'subtitleColor', 'subtitleBgOpacity',
-            'subtitleEdge', 'reduceMotion', 'showAdult', 'syncSearchHistory',
-            'profileTheme', 'updatedAt'
+            'subtitleEdge', 'reduceMotion', 'showAdult',
+            'hiddenRecommendationLinks', 'likedRecommendationLinks',
+            'syncSearchHistory', 'profileTheme', 'updatedAt'
           ]);
       }
 

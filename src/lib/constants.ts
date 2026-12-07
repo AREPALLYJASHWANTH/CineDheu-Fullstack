@@ -87,6 +87,8 @@ export const DEFAULT_USER_PREFERENCES = {
   subtitleEdge: "shadow" as "shadow" | "outline" | "none",
   reduceMotion: false,
   showAdult: false,
+  hiddenRecommendationLinks: [] as string[],
+  likedRecommendationLinks: [] as string[],
   syncSearchHistory: false,
   profileTheme: "obsidian" as "obsidian" | "crimson-gold" | "royal-noir" | "emerald-gold"
 };

@@ -189,13 +189,15 @@ export function PosterRow({
   subtitle,
   items,
   seeAllHref,
-  isVipSection = false
+  isVipSection = false,
+  renderActions
 }: {
   title: string;
   subtitle?: string;
   items: CatalogueItem[];
   seeAllHref?: string;
   isVipSection?: boolean;
+  renderActions?: (item: CatalogueItem) => React.ReactNode;
 }) {
   if (!items.length) return null;
 
@@ -213,6 +215,7 @@ export function PosterRow({
           className="w-[106px] flex-none snap-start sm:w-[126px] md:w-[144px] lg:w-[152px]"
         >
           <PosterCard item={item} />
+          {renderActions ? <div className="mt-1 min-w-0">{renderActions(item)}</div> : null}
         </div>
       ))}
     </HorizontalSliderRail>
