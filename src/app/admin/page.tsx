@@ -94,7 +94,7 @@ export default function AdminDashboardPage() {
       .join(" · ") || "INR 0";
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-white">Dashboard</h1>
@@ -124,8 +124,8 @@ export default function AdminDashboardPage() {
       )}
 
       {/* KPIs */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="space-y-1">
+      <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Card className="min-w-0 space-y-1">
           <div className="flex items-center justify-between text-xs text-[#A1A1AA]">
             <span>Catalogue Titles</span>
             <Film className="h-4 w-4 text-[#E50936]" />
@@ -171,8 +171,8 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Maintenance Card + Analytics Chart */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card className={`space-y-4 ${data.maintenance?.active ? "border-[#EF4444]/40 bg-[#EF4444]/5" : "border-[#F59E0B]/25"}`}>
+      <div className="grid min-w-0 gap-6 lg:grid-cols-2">
+        <Card className={`min-w-0 space-y-4 ${data.maintenance?.active ? "border-[#EF4444]/40 bg-[#EF4444]/5" : "border-[#F59E0B]/25"}`}>
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 font-display text-base font-bold text-white">
               <Settings className="h-4 w-4 text-[#F59E0B]" /> Maintenance Mode
@@ -203,14 +203,14 @@ export default function AdminDashboardPage() {
           </div>
         </Card>
 
-        <Card className="space-y-3">
+        <Card className="min-w-0 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 font-display text-base font-bold text-white">
               <Activity className="h-4 w-4 text-[#E50936]" /> Platform Overview
             </h2>
             <span className="text-[11px] text-[#71717A]">Live counts</span>
           </div>
-          <div className="h-44 w-full">
+          <div className="h-44 w-full min-w-0 overflow-hidden">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData}>
                 <XAxis dataKey="name" stroke="#71717A" fontSize={11} />
@@ -231,8 +231,8 @@ export default function AdminDashboardPage() {
       </div>
 
       {/* Top Titles & Recent Audit */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="space-y-3">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-2">
+        <Card className="min-w-0 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-base font-bold text-white">Top Catalogue Titles</h2>
             <Link href="/admin/catalogue" className="text-xs text-[#E50936] hover:underline">Manage →</Link>
@@ -252,7 +252,7 @@ export default function AdminDashboardPage() {
           </div>
         </Card>
 
-        <Card className="space-y-3">
+        <Card className="min-w-0 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-base font-bold text-white">Recent Audit Events</h2>
             <Link href="/admin/audit" className="text-xs text-[#E50936] hover:underline">Full log →</Link>
@@ -262,14 +262,14 @@ export default function AdminDashboardPage() {
           ) : (
             <div className="space-y-2">
               {data.recentAudit.slice(0, 8).map((a: any) => (
-                <div key={a.id} className="flex items-center justify-between rounded-xl bg-[#181B25] p-2.5 text-xs">
-                  <div className="min-w-0">
-                    <strong className="text-white">{a.action}</strong>
+                <div key={a.id} className="flex min-w-0 items-center justify-between gap-2 rounded-xl bg-[#181B25] p-2.5 text-xs">
+                  <div className="min-w-0 flex-1">
+                    <strong className="block truncate text-white">{a.action}</strong>
                     <div className="truncate text-[11px] text-[#71717A]">
                       {a.actorEmail || a.actorUid} · {a.entity}
                     </div>
                   </div>
-                  <span className="text-[10px] text-[#71717A]">
+                  <span className="flex-none text-[10px] text-[#71717A]">
                     {a.createdAt ? new Date(a.createdAt).toLocaleDateString() : "—"}
                   </span>
                 </div>

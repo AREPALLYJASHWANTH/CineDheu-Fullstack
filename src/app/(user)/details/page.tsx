@@ -170,9 +170,9 @@ function DetailsInner() {
   const tmdbRating = details.tmdb?.tmdbRating || details.tmdbRating;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {/* Hero */}
-      <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#11131A]">
+      <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-[#11131A] sm:rounded-3xl">
         {(details.backdrop || details.poster) && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -183,23 +183,23 @@ function DetailsInner() {
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-[#08090D] via-[#08090D]/80 to-[#08090D]/40" />
 
-        <div className="relative z-10 flex flex-col gap-6 p-6 md:flex-row md:p-10">
+        <div className="relative z-10 grid grid-cols-[92px_1fr] gap-x-3.5 gap-y-3.5 p-4 sm:grid-cols-[124px_1fr] sm:gap-x-5 sm:p-6 md:grid-cols-[164px_1fr] md:gap-x-7 md:gap-y-4 md:p-7">
           <button
             type="button"
             onClick={() => details.poster && setLightboxImg(details.poster)}
-            className="w-40 flex-none self-start overflow-hidden rounded-2xl border border-white/15 shadow-2xl md:w-52"
+            className="w-full self-start overflow-hidden rounded-xl border border-white/15 shadow-2xl md:row-span-2 md:rounded-2xl"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={details.poster || details.backdrop} alt={details.title} className="aspect-[2/3] w-full object-cover" />
           </button>
 
-          <div className="flex-1 space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="min-w-0 space-y-2 self-center md:self-start">
+            <div className="flex flex-wrap items-center gap-1.5">
               <Badge tone="primary">
                 {isSer ? <Tv className="h-3 w-3" /> : <Film className="h-3 w-3" />}
                 {mediaTypeLabel(details.type)}
               </Badge>
-              {details.accessLevel === "vip_only" && <VipBadge />}
+              {details.accessLevel === "vip_only" && <VipBadge compact />}
               {details.quality && <Badge>{details.quality}</Badge>}
               {details.releaseYear && <Badge>{details.releaseYear}</Badge>}
               {details.certification && <Badge tone="orange">{details.certification}</Badge>}
@@ -212,22 +212,29 @@ function DetailsInner() {
             </div>
 
             <div>
-              <h1 className="font-display text-2xl font-extrabold text-white md:text-4xl">{details.title}</h1>
-              {details.subtitle && <p className="mt-1 text-sm text-[#A1A1AA]">{details.subtitle}</p>}
+              <h1 className="font-display text-lg font-extrabold leading-snug text-white sm:text-2xl md:text-3xl">
+                {details.title}
+              </h1>
+              {details.subtitle && (
+                <p className="mt-0.5 line-clamp-2 text-xs text-[#A1A1AA] sm:text-sm">{details.subtitle}</p>
+              )}
             </div>
+          </div>
 
-            <div className="flex flex-wrap gap-2.5">
+          <div className="col-span-2 min-w-0 space-y-3 md:col-span-1 md:col-start-2">
+            <div className="flex flex-wrap gap-2">
               {playHref && (
                 <Link href={playHref}>
-                  <Button size="lg" variant={details.vipLocked ? "gold" : "primary"}>
-                    {details.vipLocked ? <Crown className="h-4 w-4" /> : <Play className="h-4 w-4 fill-current" />}
+                  <Button size="sm" variant={details.vipLocked ? "gold" : "primary"} className="sm:h-10 sm:px-4 sm:text-sm">
+                    {details.vipLocked ? <Crown className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
                     {details.vipLocked ? "Unlock with VIP" : latestProg ? "Resume" : "Play Now"}
                   </Button>
                 </Link>
               )}
               <Button
-                size="lg"
+                size="sm"
                 variant="secondary"
+                className="sm:h-10 sm:px-4 sm:text-sm"
                 onClick={() =>
                   toggleWatchlist({
                     link: contentUrl,
@@ -240,52 +247,53 @@ function DetailsInner() {
                   })
                 }
               >
-                {inWatchlist ? <Check className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
+                {inWatchlist ? <Check className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
                 {inWatchlist ? "In Watchlist" : "Watchlist"}
               </Button>
               {trailerId && (
-                <Button size="lg" variant="ghost" onClick={() => setTrailerOpen(true)}>
+                <Button size="sm" variant="ghost" className="sm:h-10 sm:px-3" onClick={() => setTrailerOpen(true)}>
                   Trailer
                 </Button>
               )}
-              <Button size="lg" variant="ghost" onClick={() => openDownloads("0")}>
-                <Download className="h-4 w-4" /> Download
+              <Button size="sm" variant="ghost" className="sm:h-10 sm:px-3" onClick={() => openDownloads("0")}>
+                <Download className="h-3.5 w-3.5" /> Download
               </Button>
               <Button
-                size="lg"
+                size="sm"
                 variant="ghost"
+                className="sm:h-10 sm:px-3"
                 onClick={() => {
                   navigator.clipboard?.writeText(window.location.href);
                   toast.success("Link copied");
                 }}
               >
-                <Share2 className="h-4 w-4" /> Share
+                <Share2 className="h-3.5 w-3.5" /> Share
               </Button>
             </div>
 
             {details.synopsis && (
               <div>
-                <p className={`text-sm leading-relaxed text-[#D4D4D8] ${synopsisExpanded ? "" : "line-clamp-3"}`}>
+                <p className={`text-xs leading-relaxed text-[#D4D4D8] sm:text-sm ${synopsisExpanded ? "" : "line-clamp-2 sm:line-clamp-3"}`}>
                   {details.synopsis}
                 </p>
                 <button
                   type="button"
                   onClick={() => setSynopsisExpanded((s) => !s)}
-                  className="mt-1 text-xs font-semibold text-[#E50936] hover:underline"
+                  className="mt-1 text-[11px] font-semibold text-[#E50936] hover:underline sm:text-xs"
                 >
                   {synopsisExpanded ? "Show less" : "Read more"}
                 </button>
               </div>
             )}
 
-            <div className="flex flex-wrap gap-1.5 pt-1">
+            <div className="flex flex-wrap gap-1.5">
               {details.genres.map((g) => (
-                <span key={g} className="rounded-lg border border-white/10 bg-[#181B25] px-2.5 py-1 text-[11px] text-[#A1A1AA]">
+                <span key={g} className="rounded-lg border border-white/10 bg-[#181B25] px-2 py-0.5 text-[10px] text-[#A1A1AA] sm:px-2.5 sm:py-1 sm:text-[11px]">
                   {g}
                 </span>
               ))}
               {details.languages.map((l) => (
-                <span key={l} className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-white">
+                <span key={l} className="rounded-lg border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] text-white sm:px-2.5 sm:py-1 sm:text-[11px]">
                   {l}
                 </span>
               ))}
@@ -356,21 +364,21 @@ function DetailsInner() {
 
       {/* Cast & Screenshots */}
       {details.cast.length > 0 && (
-        <section className="space-y-2.5 rounded-2xl border border-white/10 bg-[#11131A] p-4 sm:p-5">
-          <h2 className="font-display text-base font-bold text-white sm:text-lg">Cast</h2>
-          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
+        <section className="space-y-2 rounded-2xl border border-white/10 bg-[#11131A] p-3.5 sm:p-4">
+          <h2 className="font-display text-sm font-bold text-white sm:text-base">Cast</h2>
+          <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5 sm:gap-2">
             {details.cast.map((c) => (
-              <div key={c.name} className="w-[82px] flex-none rounded-xl border border-white/10 bg-[#181B25]/85 p-2 text-center sm:w-[92px]">
+              <div key={c.name} className="w-[68px] flex-none rounded-xl border border-white/10 bg-[#181B25]/85 p-1.5 text-center sm:w-[78px]">
                 {c.image ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={c.image} alt={c.name} className="mx-auto h-11 w-11 rounded-full object-cover ring-1 ring-white/15 sm:h-12 sm:w-12" />
+                  <img src={c.image} alt={c.name} className="mx-auto h-9 w-9 rounded-full object-cover ring-1 ring-white/15 sm:h-10 sm:w-10" />
                 ) : (
-                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-xs font-bold sm:h-12 sm:w-12">
+                  <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-[11px] font-bold sm:h-10 sm:w-10">
                     {c.name.slice(0, 2)}
                   </div>
                 )}
-                <div className="mt-1.5 truncate text-[11px] font-semibold text-white">{c.name}</div>
-                {c.role && <div className="truncate text-[9px] text-[#71717A]">{c.role}</div>}
+                <div className="mt-1 truncate text-[10px] font-semibold leading-tight text-white">{c.name}</div>
+                {c.role && <div className="truncate text-[9px] leading-tight text-[#71717A]">{c.role}</div>}
               </div>
             ))}
           </div>

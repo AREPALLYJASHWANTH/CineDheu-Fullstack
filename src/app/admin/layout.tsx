@@ -296,7 +296,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   );
 
   return (
-    <div className="flex min-h-screen bg-[#08090D]">
+    <div className="flex min-h-screen w-full max-w-full overflow-x-clip bg-[#08090D]">
       {/* Desktop Sidebar */}
       <aside className="hidden w-64 flex-none border-r border-white/10 bg-[#0B0D13] lg:block">
         <div className="sticky top-0 h-screen">{sidebarContent}</div>
@@ -310,20 +310,20 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-white/10 bg-[#08090D]/55 px-4 backdrop-blur-2xl md:px-6">
-          <div className="flex items-center gap-3">
+      <div className="flex w-full min-w-0 flex-1 flex-col overflow-x-clip">
+        <header className="sticky top-0 z-20 flex h-16 w-full items-center justify-between gap-2 border-b border-white/10 bg-[#08090D]/55 px-4 backdrop-blur-2xl md:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={() => setDrawerOpen((o) => !o)}
               aria-label="Toggle admin menu"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-white backdrop-blur-md lg:hidden"
+              className="flex h-9 w-9 flex-none items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-white backdrop-blur-md lg:hidden"
             >
               {drawerOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
-            <span className="font-display text-sm font-bold text-white">NovaFilm Administration</span>
+            <span className="truncate font-display text-sm font-bold text-white">NovaFilm Administration</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-none items-center gap-2">
             <Button
               size="sm"
               variant="secondary"
@@ -337,10 +337,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 pb-24 md:p-6 md:pb-12">{children}</main>
+        <main className="mx-auto w-full min-w-0 max-w-7xl flex-1 overflow-x-clip p-4 pb-24 md:p-6 md:pb-12">{children}</main>
 
         {/* Mobile Bottom Bar */}
-        <nav className="fixed bottom-0 left-0 right-0 z-20 grid grid-cols-5 border-t border-white/10 bg-[#0B0D13]/95 py-1.5 lg:hidden">
+        <nav className="fixed bottom-0 left-0 right-0 z-20 grid w-full grid-cols-5 border-t border-white/15 bg-[#0A0C14]/75 py-1.5 backdrop-blur-2xl lg:hidden">
           {[
             { href: "/admin", label: "Overview", icon: Activity },
             { href: "/admin/vip", label: "VIP", icon: Crown },

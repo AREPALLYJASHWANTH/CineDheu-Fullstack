@@ -21,6 +21,8 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
+  max-width: 100%;
+  overflow-x: clip;
   background:
     radial-gradient(1100px 520px at 8% -10%, rgba(229, 9, 54, 0.1), transparent 60%),
     radial-gradient(900px 500px at 100% 0%, rgba(90, 30, 160, 0.07), transparent 55%),
