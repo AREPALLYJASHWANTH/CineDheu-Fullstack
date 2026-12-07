@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, Crown, Film, SlidersHorizontal, Tv } from "lucide-react";
 import type { CatalogueItem, HomeResponse } from "@/lib/schemas/catalogue";
 import { dedupeByLink } from "@/lib/schemas/catalogue";
+import { useAuth } from "@/lib/client/auth-context";
 import { fetchDetailsWithFallback, fetchHomeWithFallback } from "@/lib/client/catalogue-fetch";
 import { isSeriesType, qualityRank } from "@/lib/utils";
 import { PosterCard } from "@/components/shared/poster-card";
@@ -28,16 +29,19 @@ function BrowseInner() {
   const [page, setPage] = useState(1);
   const pageSize = 24;
 
+  const { user, authFetch } = useAuth();
+  const fetcher = user ? authFetch : fetch;
+
   const { data: homeMeta } = useQuery<HomeResponse & { stale?: boolean }>({
-    queryKey: ["catalogue-home"],
-    queryFn: () => fetchHomeWithFallback(null)
+    queryKey: ["catalogue-home", Boolean(user)],
+    queryFn: () => fetchHomeWithFallback(null, { fetcher })
   });
 
   const { data, isLoading, error, refetch } = useQuery<{ title: string; subtitle: string; items: CatalogueItem[] }>({
-    queryKey: ["browse", ott, sectionId, url, titleParam],
+    queryKey: ["browse", ott, sectionId, url, titleParam, Boolean(user)],
     queryFn: async () => {
       if (ott) {
-        const json = await fetchHomeWithFallback(ott);
+        const json = await fetchHomeWithFallback(ott, { fetcher });
         return {
           title: titleParam || ott,
           subtitle: `Titles available under ${titleParam || ott}.`,
@@ -45,14 +49,14 @@ function BrowseInner() {
         };
       }
       if (url) {
-        const json = await fetchDetailsWithFallback(fetch, url);
+        const json = await fetchDetailsWithFallback(fetcher, url);
         return {
           title: titleParam || json.title || "Collection",
           subtitle: json.synopsis || "Browse titles in this category.",
           items: json.related || []
         };
       }
-      const home = await fetchHomeWithFallback(null);
+      const home = await fetchHomeWithFallback(null, { fetcher });
       if (sectionId) {
         const sec = home.sections.find((s) => s.id === sectionId);
         return {

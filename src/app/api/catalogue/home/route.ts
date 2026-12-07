@@ -1,116 +1,38 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { enforceMaintenanceGate, getPublicAppConfig } from "@/services/maintenance";
+import { enforceCatalogueAccessGate, getPublicAppConfig } from "@/services/maintenance";
 import { fetchHomeCatalogue, isUpstreamWafOrTransient, UpstreamApiError } from "@/lib/api/catalogue";
 import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import { jsonError } from "@/lib/auth/server";
 import type { CatalogueItem, HomeResponse } from "@/lib/schemas/catalogue";
-import { hashString } from "@/lib/utils";
+import { loadSerializedItemRules } from "@/services/catalogue/decorations";
+import { decorateCatalogueItem } from "@/services/catalogue/item-rules";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const maint = await enforceMaintenanceGate(request);
-  if (maint) return maint;
+  const gate = await enforceCatalogueAccessGate(request);
+  if (gate) return gate;
 
   const { searchParams } = new URL(request.url);
   const ott = searchParams.get("ott")?.trim() || null;
   const force = searchParams.get("force") === "1";
+  const db = isFirebaseAdminConfigured() ? getAdminDb() : null;
 
   try {
-    const [result, cfg] = await Promise.all([
+    const [result, cfg, itemRules] = await Promise.all([
       fetchHomeCatalogue(ott, force),
-      getPublicAppConfig()
+      getPublicAppConfig(),
+      loadSerializedItemRules(db)
     ]);
 
-    const overrides = new Map<string, Record<string, unknown>>();
-    const entitlements = new Map<string, string>();
-    const customItems: CatalogueItem[] = [];
-
-    if (isFirebaseAdminConfigured()) {
-      const db = getAdminDb();
-      const [ovSnap, entSnap, customSnap] = await Promise.all([
-        db.collection("catalogueOverrides").limit(500).get().catch(() => null),
-        db.collection("contentEntitlements").limit(500).get().catch(() => null),
-        db.collection("customCatalogue").where("published", "==", true).limit(200).get().catch(() => null)
-      ]);
-
-      ovSnap?.forEach((doc) => {
-        const d = doc.data();
-        const key = String(d.contentUrl || doc.id);
-        overrides.set(key, d);
-        overrides.set(doc.id, d);
-      });
-      entSnap?.forEach((doc) => {
-        const d = doc.data();
-        const key = String(d.contentUrl || doc.id);
-        if (d.accessLevel === "vip_only") {
-          entitlements.set(key, "vip_only");
-          entitlements.set(doc.id, "vip_only");
-        }
-      });
-      customSnap?.forEach((doc) => {
-        const d = doc.data();
-        if (d.link && d.title) {
-          customItems.push({
-            id: doc.id,
-            title: String(d.title),
-            link: String(d.link),
-            image: String(d.poster || d.image || ""),
-            backdrop: String(d.backdrop || ""),
-            type: String(d.type || "movie"),
-            quality: String(d.quality || ""),
-            language: String(d.language || ""),
-            views: String(d.views || ""),
-            uploadTime: "Curated",
-            isPinned: Boolean(d.pinned),
-            seasonTag: "",
-            episodeTag: "",
-            rating: String(d.rating || ""),
-            source: "CineDheu",
-            synopsis: String(d.synopsis || ""),
-            featured: Boolean(d.featured),
-            hidden: Boolean(d.hidden),
-            accessLevel: d.accessLevel === "vip_only" ? "vip_only" : "free"
-          });
-        }
-      });
-    }
-
     const vipCategories = new Set(cfg.vipCategories.map((c) => c.toLowerCase()));
-
-    const applyItemDecorations = (item: CatalogueItem, sectionTitle = ""): CatalogueItem | null => {
-      const id = hashString(item.link);
-      const ov = overrides.get(item.link) || overrides.get(id);
-      if (ov?.hidden || ov?.published === false) return null;
-      const accessLevel =
-        ov?.accessLevel === "vip_only" ||
-        entitlements.get(item.link) === "vip_only" ||
-        entitlements.get(id) === "vip_only" ||
-        (sectionTitle && vipCategories.has(sectionTitle.toLowerCase()))
-          ? "vip_only"
-          : "free";
-      return {
-        ...item,
-        title: typeof ov?.title === "string" && ov.title ? ov.title : item.title,
-        image: typeof ov?.poster === "string" && ov.poster ? ov.poster : item.image,
-        backdrop: typeof ov?.backdrop === "string" && ov.backdrop ? ov.backdrop : item.backdrop,
-        quality: typeof ov?.quality === "string" && ov.quality ? ov.quality : item.quality,
-        language: typeof ov?.language === "string" && ov.language ? ov.language : item.language,
-        rating: typeof ov?.rating === "string" && ov.rating ? ov.rating : item.rating,
-        type: typeof ov?.type === "string" && ov.type ? ov.type : item.type,
-        isPinned: ov?.pinned !== undefined ? Boolean(ov.pinned) : item.isPinned,
-        featured: Boolean(ov?.featured),
-        accessLevel
-      };
-    };
 
     if (ott) {
       const ottData = result.data as { source: string; ott: string; total?: number; results: CatalogueItem[] };
       const isVipOtt = vipCategories.has(ott.toLowerCase());
       const decorated = ottData.results
-        .map((i) => applyItemDecorations(i))
-        .filter((x): x is CatalogueItem => x !== null)
-        .map((i) => (isVipOtt ? { ...i, accessLevel: "vip_only" as const } : i));
+        .map((i) => decorateCatalogueItem(i, itemRules, { sectionVip: isVipOtt }))
+        .filter((x): x is CatalogueItem => x !== null);
       return NextResponse.json({
         ...ottData,
         results: decorated,
@@ -131,25 +53,26 @@ export async function GET(request: NextRequest) {
 
     const sections = home.sections
       .filter((s) => !hiddenSec.has(s.id))
-      .map((s) => ({
-        ...s,
-        accessLevel: (vipCategories.has(s.title.toLowerCase()) || vipCategories.has(s.id.toLowerCase())
-          ? "vip_only"
-          : "free") as "free" | "vip_only",
-        items: s.items
-          .map((item) => applyItemDecorations(item, s.title))
-          .filter((x): x is CatalogueItem => x !== null)
-      }))
+      .map((s) => {
+        const secVip = vipCategories.has(s.title.toLowerCase()) || vipCategories.has(s.id.toLowerCase());
+        return {
+          ...s,
+          accessLevel: (secVip ? "vip_only" : "free") as "free" | "vip_only",
+          items: s.items
+            .map((item) => decorateCatalogueItem(item, itemRules, { sectionVip: secVip }))
+            .filter((x): x is CatalogueItem => x !== null)
+        };
+      })
       .filter((s) => s.items.length > 0)
       .sort((a, b) => orderIdx(cfg.sectionOrder, a.id) - orderIdx(cfg.sectionOrder, b.id));
 
-    if (customItems.length) {
+    if (itemRules.customItems.length) {
       sections.unshift({
         id: "cinedheu-curated",
         title: "CineDheu Curated",
         viewMore: "",
-        count: customItems.length,
-        items: customItems.filter((i) => !i.hidden),
+        count: itemRules.customItems.length,
+        items: itemRules.customItems,
         accessLevel: "free"
       });
     }
@@ -192,7 +115,10 @@ export async function GET(request: NextRequest) {
   } catch (err) {
     if (err instanceof UpstreamApiError) {
       if (isUpstreamWafOrTransient(err)) {
-        const cfg = await getPublicAppConfig().catch(() => null);
+        const [cfg, itemRules] = await Promise.all([
+          getPublicAppConfig().catch(() => null),
+          loadSerializedItemRules(db).catch(() => null)
+        ]);
         return NextResponse.json(
           {
             error: { code: "UPSTREAM_WAF_BLOCKED", message: err.message },
@@ -209,9 +135,12 @@ export async function GET(request: NextRequest) {
                   genreOrder: cfg.genreOrder,
                   hiddenLanguages: cfg.hiddenLanguages,
                   languageOrder: cfg.languageOrder,
-                  vipCategories: cfg.vipCategories
+                  vipCategories: cfg.vipCategories,
+                  itemRules
                 }
-              : null
+              : itemRules
+                ? { itemRules }
+                : null
           },
           { status: 502 }
         );

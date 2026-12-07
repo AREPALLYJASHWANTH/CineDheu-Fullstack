@@ -34,7 +34,7 @@ export default function AdminSectionsPage() {
       let secs: SectionRow[] = json.sections || [];
       const vipList: string[] = json.vipCategories || [];
       if (!secs.length) {
-        const home = await fetchHomeWithFallback(null, { raw: true }).catch(() => null);
+        const home = await fetchHomeWithFallback(null, { raw: true, fetcher: authFetch }).catch(() => null);
         const rules = json.rules || {};
         const merged = buildAdminDiscoveryRows({
           kind: "section",

@@ -13,6 +13,8 @@ import { POST as postPaymentWebhook } from "@/app/api/webhooks/payments/[provide
 import { GET as getAdminGateways } from "@/app/api/admin/vip/gateways/route";
 import { GET as getAdminRedeemCodes } from "@/app/api/admin/vip/redeem-codes/route";
 import { POST as postUserRedeem } from "@/app/api/user/vip/redeem/route";
+import { GET as getHomeCatalogue } from "@/app/api/catalogue/home/route";
+import { GET as getSubtitlesProxy } from "@/app/api/catalogue/subtitles/route";
 
 describe("Security boundaries, maintenance mode, and server route guards", () => {
   afterEach(() => {
@@ -171,5 +173,42 @@ describe("Security boundaries, maintenance mode, and server route guards", () =>
     expect(badAuthRes.status).toBe(401);
     const json = await badAuthRes.json();
     expect(json.error.code).toBe("UNAUTHENTICATED");
+  });
+
+  it("enforces guestBrowsing=false on public catalogue endpoints and blocks XML/HTML subtitle error responses", async () => {
+    setAppConfigForTests({
+      featureFlags: {
+        guestBrowsing: false,
+        reviewsEnabled: true,
+        aiEnabled: true,
+        downloadsEnabled: true,
+        requireEmailVerification: false,
+        vipSubscriptionsEnabled: true,
+        googleSignInEnabled: false
+      }
+    });
+
+    const guestHomeRes = await getHomeCatalogue(new NextRequest("http://localhost:3000/api/catalogue/home"));
+    expect(guestHomeRes.status).toBe(401);
+    const guestJson = await guestHomeRes.json();
+    expect(guestJson.error.code).toBe("AUTH_REQUIRED");
+
+    setAppConfigForTests(null);
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(
+        '<?xml version="1.0" encoding="UTF-8"?><Error><Code>NoSuchKey</Code></Error>',
+        { status: 200, headers: { "Content-Type": "application/xml" } }
+      );
+    try {
+      const subRes = await getSubtitlesProxy(
+        new NextRequest("http://localhost:3000/api/catalogue/subtitles?url=https%3A%2F%2Fcdn.example.com%2Fmissing.vtt")
+      );
+      expect(subRes.status).toBe(404);
+      const subJson = await subRes.json();
+      expect(subJson.error.code).toBe("SUBTITLE_NOT_FOUND");
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 });

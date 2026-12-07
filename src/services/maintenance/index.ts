@@ -252,3 +252,38 @@ export async function enforceMaintenanceGate(
     }
   );
 }
+
+/**
+ * Enforces both Maintenance Mode (503) and the Admin `guestBrowsing` toggle (401)
+ * on public catalogue endpoints.
+ */
+export async function enforceCatalogueAccessGate(
+  request: NextRequest | Request
+): Promise<NextResponse | null> {
+  const maint = await enforceMaintenanceGate(request);
+  if (maint) return maint;
+
+  const cfg = await getPublicAppConfig();
+  if (cfg.featureFlags.guestBrowsing === false) {
+    const { actor } = await resolveActorFromRequest(request);
+    if (!actor) {
+      return NextResponse.json(
+        {
+          code: "AUTH_REQUIRED",
+          message: "Sign in is required because guest browsing is disabled.",
+          error: {
+            code: "AUTH_REQUIRED",
+            message: "Sign in is required because guest browsing is disabled."
+          }
+        },
+        {
+          status: 401,
+          headers: {
+            "Cache-Control": "no-store"
+          }
+        }
+      );
+    }
+  }
+  return null;
+}

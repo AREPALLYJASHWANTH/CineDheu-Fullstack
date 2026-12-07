@@ -28,6 +28,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
   const router = useRouter();
   const {
     user,
+    authResolved,
     isAdmin,
     role,
     isVip,
@@ -68,6 +69,8 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
   if (maintenanceActive && !isAdmin) {
     return <MaintenanceScreen />;
   }
+
+  const guestBlocked = authResolved && !user && appConfig?.featureFlags?.guestBrowsing === false;
 
   const navItems = [
     { href: "/", label: "Home", icon: Home },
@@ -337,7 +340,24 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
       </header>
 
       <main id="main-content" className="mx-auto w-full min-w-0 max-w-[1560px] flex-1 overflow-x-hidden px-4 pb-28 pt-5 md:px-6 md:pb-12">
-        {children}
+        {guestBlocked ? (
+          <div className="mx-auto my-8 max-w-md rounded-3xl border border-white/15 bg-[#11131A] p-7 text-center shadow-2xl">
+            <h1 className="font-display text-xl font-extrabold text-white">Sign in required</h1>
+            <p className="mt-2 text-xs leading-relaxed text-[#A1A1AA]">
+              Guest browsing is currently disabled by the administrator. Sign in or create an account to browse and stream CineDheu.
+            </p>
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              <Button size="sm" onClick={() => openAuthModal({ mode: "signin" })}>
+                Sign in
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => openAuthModal({ mode: "register" })}>
+                Create account
+              </Button>
+            </div>
+          </div>
+        ) : (
+          children
+        )}
       </main>
 
       <footer className="hidden border-t border-white/10 bg-[#0B0D13] py-8 md:block">

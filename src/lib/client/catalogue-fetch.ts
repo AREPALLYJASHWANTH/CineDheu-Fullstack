@@ -1,6 +1,7 @@
 "use client";
 
 import { API_BASE_URL } from "@/lib/constants";
+import { decorateCatalogueItem, type SerializedCatalogueItemRules } from "@/services/catalogue/item-rules";
 import {
   normalizeDetailsResponse,
   normalizeEpisodesResponse,
@@ -8,6 +9,7 @@ import {
   normalizeOttResponse,
   normalizeSearchResponse,
   normalizeStreamsResponse,
+  type CatalogueItem,
   type DetailsResponse,
   type EpisodesResponse,
   type HomeResponse,
@@ -25,6 +27,7 @@ export interface AppConfigVisibilityRules {
   hiddenLanguages?: string[];
   languageOrder?: string[];
   vipCategories?: string[];
+  itemRules?: SerializedCatalogueItemRules | null;
 }
 
 export class CatalogueHttpError extends Error {
@@ -58,13 +61,24 @@ function applyHomeRules(home: HomeResponse, rules?: AppConfigVisibilityRules | n
       return {
         ...s,
         accessLevel: (secVip ? "vip_only" : "free") as "free" | "vip_only",
-        items: s.items.map((it) => ({
-          ...it,
-          accessLevel: (secVip ? "vip_only" : it.accessLevel || "free") as "free" | "vip_only"
-        }))
+        items: s.items
+          .map((it) => decorateCatalogueItem(it, rules.itemRules, { sectionVip: secVip }))
+          .filter((x): x is CatalogueItem => x !== null)
       };
     })
+    .filter((s) => s.items.length > 0)
     .sort((a, b) => orderIdx(rules.sectionOrder, a.id) - orderIdx(rules.sectionOrder, b.id));
+
+  if (rules.itemRules?.customItems?.length) {
+    sections.unshift({
+      id: "cinedheu-curated",
+      title: "CineDheu Curated",
+      viewMore: "",
+      count: rules.itemRules.customItems.length,
+      items: rules.itemRules.customItems,
+      accessLevel: "free"
+    });
+  }
 
   const ottPlatforms = home.ottPlatforms
     .filter((o) => !hiddenOtt.has(o.slug) && !hiddenOtt.has(o.name))
@@ -95,24 +109,30 @@ function shouldFallback(res: Response, json: Record<string, any>): boolean {
 
 export async function fetchHomeWithFallback(
   ott?: string | null,
-  options?: { raw?: boolean }
+  options?: { raw?: boolean; fetcher?: SimpleFetcher }
 ): Promise<HomeResponse & { stale?: boolean; results?: HomeResponse["sections"][0]["items"] }> {
   const endpoint = ott ? `/api/catalogue/home?ott=${encodeURIComponent(ott)}` : "/api/catalogue/home";
-  const res = await fetch(endpoint);
+  const fetcher = options?.fetcher || fetch;
+  const res = await fetcher(endpoint);
   const json = await res.json().catch(() => ({}));
 
   if (res.ok && !options?.raw) return json;
 
-  if (shouldFallback(res, json) || (options?.raw && !ott)) {
+  if (shouldFallback(res, json) || (options?.raw && !ott && res.status !== 401 && res.status !== 503)) {
     const targetUrl = ott ? `${API_BASE_URL}home?ott=${encodeURIComponent(ott)}` : `${API_BASE_URL}home`;
     const directRes = await fetch(targetUrl, { cache: "no-store" });
     if (directRes.ok) {
       const raw = await directRes.json();
       if (ott) {
         const normalized = normalizeOttResponse(raw);
+        const rules = json.appConfigRules as AppConfigVisibilityRules | null | undefined;
+        const vipSet = new Set((rules?.vipCategories || []).map((c) => c.trim().toLowerCase()));
+        const isVipOtt = vipSet.has(ott.toLowerCase());
         return {
           ...(normalized as unknown as HomeResponse),
           results: normalized.results
+            .map((i) => decorateCatalogueItem(i, rules?.itemRules, { sectionVip: isVipOtt }))
+            .filter((x): x is CatalogueItem => x !== null)
         };
       }
       const normalizedHome = normalizeHomeResponse(raw);
@@ -188,8 +208,12 @@ export async function fetchEpisodesWithFallback(
   );
 }
 
-export async function fetchSearchWithFallback(queryText: string, signal?: AbortSignal): Promise<SearchResponse> {
-  const res = await fetch(`/api/catalogue/search?q=${encodeURIComponent(queryText)}`, { signal });
+export async function fetchSearchWithFallback(
+  queryText: string,
+  signal?: AbortSignal,
+  fetcher: SimpleFetcher = fetch
+): Promise<SearchResponse> {
+  const res = await fetcher(`/api/catalogue/search?q=${encodeURIComponent(queryText)}`, { signal });
   const json = await res.json().catch(() => ({}));
 
   if (res.ok && (!json?.fallbackSuggested || (Array.isArray(json?.results) && json.results.length > 0))) {
@@ -202,7 +226,14 @@ export async function fetchSearchWithFallback(queryText: string, signal?: AbortS
       cache: "no-store"
     });
     if (directRes.ok) {
-      return normalizeSearchResponse(await directRes.json());
+      const normalized = normalizeSearchResponse(await directRes.json());
+      const itemRules = (json?.itemRules || null) as SerializedCatalogueItemRules | null;
+      return {
+        ...normalized,
+        results: normalized.results
+          .map((item) => decorateCatalogueItem(item, itemRules))
+          .filter((x): x is CatalogueItem => x !== null)
+      };
     }
     if (res.ok) return json as SearchResponse;
   }

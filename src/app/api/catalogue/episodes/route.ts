@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { enforceMaintenanceGate, getPublicAppConfig } from "@/services/maintenance";
+import { enforceCatalogueAccessGate, getPublicAppConfig } from "@/services/maintenance";
 import { fetchEpisodesCatalogue, isUpstreamWafOrTransient, UpstreamApiError } from "@/lib/api/catalogue";
 import { jsonError, resolveActorFromRequest } from "@/lib/auth/server";
 import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
@@ -9,7 +9,7 @@ import { normalizeUrl } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const maint = await enforceMaintenanceGate(request);
+  const maint = await enforceCatalogueAccessGate(request);
   if (maint) return maint;
 
   const { searchParams } = new URL(request.url);

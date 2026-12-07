@@ -42,11 +42,21 @@ export async function GET(request: NextRequest) {
     if (!res.ok) {
       return jsonError("SUBTITLE_FETCH_FAILED", `Subtitle fetch failed (HTTP ${res.status}).`, res.status);
     }
+    const contentType = (res.headers.get("content-type") || "").toLowerCase();
     let text = await res.text();
-    if (!text || text.trim().length < 4) {
-      return jsonError("SUBTITLE_EMPTY", "Subtitle file is empty.", 404);
+    const trimmed = text.trim();
+    const looksLikeMarkupError =
+      trimmed.startsWith("<?xml") ||
+      trimmed.startsWith("<!doctype") ||
+      trimmed.startsWith("<html") ||
+      trimmed.startsWith("<Error") ||
+      trimmed.startsWith("<error") ||
+      contentType.includes("xml") ||
+      contentType.includes("text/html");
+    if (!trimmed || trimmed.length < 4 || looksLikeMarkupError) {
+      return jsonError("SUBTITLE_NOT_FOUND", "Subtitle track was not found or returned invalid markup.", 404);
     }
-    if (!/^WEBVTT/i.test(text.trim())) {
+    if (!/^WEBVTT/i.test(trimmed)) {
       text = text.replace(/\r/g, "").replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2");
       if (!/^WEBVTT/i.test(text.trim())) {
         text = `WEBVTT\n\n${text}`;

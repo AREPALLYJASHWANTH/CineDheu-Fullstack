@@ -33,7 +33,7 @@ function OttLogoThumb({ name, logoUrl }: { name: string; logoUrl: string }) {
 }
 
 export default function HomePage() {
-  const { user, openAuthModal } = useAuth();
+  const { user, authFetch, openAuthModal } = useAuth();
   const { progress, prefs, removeProgress } = useLibrary();
   const [heroIndex, setHeroIndex] = useState(0);
   const [heroPaused, setHeroPaused] = useState(false);
@@ -51,8 +51,8 @@ export default function HomePage() {
   }, [user]);
 
   const { data, isLoading, error, refetch } = useQuery<HomeResponse & { stale?: boolean }>({
-    queryKey: ["catalogue-home"],
-    queryFn: () => fetchHomeWithFallback(null)
+    queryKey: ["catalogue-home", Boolean(user)],
+    queryFn: () => fetchHomeWithFallback(null, { fetcher: user ? authFetch : fetch })
   });
 
   const sections = (data?.sections || []).filter(

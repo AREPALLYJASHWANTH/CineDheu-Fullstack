@@ -31,7 +31,7 @@ export default function AdminPlatformsPage() {
       let nextLangs: DiscoveryManageRow[] = json.languages || [];
 
       if (!nextOtt.length && !nextGenres.length && !nextLangs.length) {
-        const home = await fetchHomeWithFallback(null, { raw: true }).catch(() => null);
+        const home = await fetchHomeWithFallback(null, { raw: true, fetcher: authFetch }).catch(() => null);
         const rules = json.rules || {};
         const vipCategories: string[] = json.vipCategories || [];
         if (home) {

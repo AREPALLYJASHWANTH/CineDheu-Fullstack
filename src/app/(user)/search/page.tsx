@@ -4,6 +4,7 @@ import React, { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Clock, Flame, Mic, Search, X } from "lucide-react";
 import type { SearchResponse } from "@/lib/schemas/catalogue";
+import { useAuth } from "@/lib/client/auth-context";
 import { fetchSearchWithFallback } from "@/lib/client/catalogue-fetch";
 import { useLibrary } from "@/lib/client/library-store";
 import { PosterCard } from "@/components/shared/poster-card";
@@ -14,6 +15,7 @@ function SearchInner() {
   const router = useRouter();
   const params = useSearchParams();
   const initialQ = (params.get("q") || "").trim();
+  const { user, authFetch } = useAuth();
   const { searchHistory, addSearchHistory, removeSearchHistory, clearSearchHistory } = useLibrary();
 
   const [queryText, setQueryText] = useState(initialQ);
@@ -44,7 +46,7 @@ function SearchInner() {
     const ctrl = new AbortController();
     setLoading(true);
     setError("");
-    fetchSearchWithFallback(debouncedQuery, ctrl.signal)
+    fetchSearchWithFallback(debouncedQuery, ctrl.signal, user ? authFetch : fetch)
       .then((json) => {
         setData(json);
         addSearchHistory(debouncedQuery);
