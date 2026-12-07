@@ -16,6 +16,7 @@ import { isEpisodeWatched, summarizeEpisodeProgress } from "@/lib/episode-progre
 import { getYoutubeId, isSeriesType, mediaTypeLabel, stableMediaId } from "@/lib/utils";
 import { PosterRow } from "@/components/shared/poster-row";
 import { VipUpgradeWall } from "@/components/shared/vip-upgrade-wall";
+import { FollowSeriesButton } from "@/components/user/follow-series-button";
 import { Badge, Button, ErrorBanner, Modal, VipBadge } from "@/components/shared/ui";
 import { toast } from "sonner";
 
@@ -316,6 +317,14 @@ function DetailsInner() {
                 {inWatchlist ? <Check className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
                 {inWatchlist ? "In Watchlist" : "Watchlist"}
               </Button>
+              {isSer && (
+                <FollowSeriesButton
+                  contentUrl={contentUrl}
+                  title={details.title}
+                  posterUrl={details.poster}
+                  backdropUrl={details.backdrop}
+                />
+              )}
               {trailerId && (
                 <Button size="sm" variant="ghost" className="sm:h-10 sm:px-3" onClick={() => setTrailerOpen(true)}>
                   Trailer

@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Bell, CheckCheck, Crown, Download, ExternalLink, Megaphone, Settings, ShieldAlert } from "lucide-react";
+import { Bell, CheckCheck, Crown, Download, ExternalLink, Film, Megaphone, Settings, ShieldAlert } from "lucide-react";
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { useAuth } from "@/lib/client/auth-context";
 import { getFirebaseClientDb } from "@/lib/firebase/client";
@@ -108,11 +108,13 @@ export default function NotificationsPage() {
               ? Crown
               : n.type === "app_update"
                 ? Download
-                : n.type === "maintenance"
-                  ? Settings
-                  : n.type === "security_notice"
-                    ? ShieldAlert
-                    : Megaphone;
+                : n.type === "new_episode"
+                  ? Film
+                  : n.type === "maintenance"
+                    ? Settings
+                    : n.type === "security_notice"
+                      ? ShieldAlert
+                      : Megaphone;
             return (
               <div
                 key={n.id}

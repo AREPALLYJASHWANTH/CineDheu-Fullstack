@@ -6,6 +6,7 @@ import { AlertTriangle, CheckCircle2, ExternalLink, RefreshCw, Shield, XCircle }
 import { useAuth } from "@/lib/client/auth-context";
 import { Badge, Button, Card, ErrorBanner } from "@/components/shared/ui";
 import type { ContentHealthReport, ContentHealthIssue, ContentHealthSeverity } from "@/services/catalogue/content-health";
+import type { FollowedSeriesScanResult } from "@/services/notifications/followed-series";
 
 type ContentHealthResponse = ContentHealthReport & {
   sourceAvailable: boolean;
@@ -23,6 +24,8 @@ export default function AdminContentHealthPage() {
   const [error, setError] = useState("");
   const [severity, setSeverity] = useState<SeverityFilter>("all");
   const [search, setSearch] = useState("");
+  const [scanningFollowedSeries, setScanningFollowedSeries] = useState(false);
+  const [followedSeriesScan, setFollowedSeriesScan] = useState<FollowedSeriesScanResult | null>(null);
 
   const scan = async () => {
     setLoading(true);
@@ -36,6 +39,21 @@ export default function AdminContentHealthPage() {
       setError(err instanceof Error ? err.message : "Content health scan failed.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const runFollowedSeriesScan = async () => {
+    setScanningFollowedSeries(true);
+    setError("");
+    try {
+      const res = await authFetch("/api/admin/followed-series/scan", { method: "POST" });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error?.message || "Followed-series scan failed.");
+      setFollowedSeriesScan(json.result || null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Followed-series scan failed.");
+    } finally {
+      setScanningFollowedSeries(false);
     }
   };
 
@@ -60,9 +78,32 @@ export default function AdminContentHealthPage() {
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           {loading ? "Scanning…" : report ? "Scan Again" : "Run Content Health Scan"}
         </Button>
+        <Button size="sm" variant="secondary" onClick={runFollowedSeriesScan} disabled={scanningFollowedSeries}>
+          <RefreshCw className={`h-3.5 w-3.5 ${scanningFollowedSeries ? "animate-spin" : ""}`} />
+          {scanningFollowedSeries ? "Checking Episodes…" : "Scan Followed Series"}
+        </Button>
       </div>
 
       {error && <ErrorBanner title="Content health scan failed" message={error} onRetry={scan} />}
+
+      {followedSeriesScan && (
+        <Card className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { label: "Follows checked", value: followedSeriesScan.checkedFollows },
+            { label: "Series checked", value: followedSeriesScan.checkedSeries },
+            { label: "New episodes", value: followedSeriesScan.newEpisodes },
+            { label: "Notifications created", value: followedSeriesScan.notificationsCreated },
+            { label: "Series failed", value: followedSeriesScan.failedSeries },
+            { label: "Notification failures", value: followedSeriesScan.notificationFailures },
+            { label: "Baselines created", value: followedSeriesScan.baselinesCreated }
+          ].map((stat) => (
+            <div key={stat.label} className="rounded-xl border border-white/10 bg-[#0A0A0D] p-3">
+              <p className="font-display text-xl font-extrabold text-white">{stat.value}</p>
+              <p className="mt-0.5 text-[10px] text-[#A1A1AA]">{stat.label}</p>
+            </div>
+          ))}
+        </Card>
+      )}
 
       {!report && !loading && !error && (
         <Card className="border-dashed p-8 text-center">

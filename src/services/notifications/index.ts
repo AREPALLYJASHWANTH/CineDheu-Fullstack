@@ -9,7 +9,7 @@ export interface UserNotificationPayload {
   notificationId: string;
   title: string;
   message: string;
-  type: BroadcastType | VipNotificationEvent;
+  type: BroadcastType | VipNotificationEvent | "new_episode";
   version?: string;
   channel?: string;
   downloadUrl?: string;
@@ -112,8 +112,35 @@ export async function dispatchIdempotentUserNotification(
   input: UserNotificationPayload
 ): Promise<{ created: boolean; fcm: FcmSendMetrics }> {
   const notifRef = db.collection("users").doc(uid).collection("notifications").doc(input.notificationId);
-  const existing = await notifRef.get();
-  if (existing.exists) {
+  let created = false;
+  try {
+    // Atomic check + create prevents concurrent retries/scans from both creating + sending the same notification.
+    created = await db.runTransaction(async (tx) => {
+      const existing = await tx.get(notifRef);
+      if (existing.exists) return false;
+      tx.set(notifRef, {
+        title: input.title,
+        message: input.message,
+        type: input.type,
+        version: input.version || "",
+        channel: input.channel || "",
+        downloadUrl: input.downloadUrl || "",
+        releaseNotes: input.releaseNotes || "",
+        link: input.link || "",
+        broadcastId: input.broadcastId || "",
+        vipEvent: input.vipEvent || "",
+        read: false,
+        createdAt: FieldValue.serverTimestamp()
+      });
+      return true;
+    });
+  } catch (err) {
+    const code = (err as { code?: number | string })?.code;
+    const message = err instanceof Error ? err.message : String(err || "");
+    if (code === 6 || code === "6" || code === "ALREADY_EXISTS" || message.includes("ALREADY_EXISTS")) created = false;
+    else throw err;
+  }
+  if (!created) {
     return {
       created: false,
       fcm: {
@@ -125,21 +152,6 @@ export async function dispatchIdempotentUserNotification(
       }
     };
   }
-
-  await notifRef.set({
-    title: input.title,
-    message: input.message,
-    type: input.type,
-    version: input.version || "",
-    channel: input.channel || "",
-    downloadUrl: input.downloadUrl || "",
-    releaseNotes: input.releaseNotes || "",
-    link: input.link || "",
-    broadcastId: input.broadcastId || "",
-    vipEvent: input.vipEvent || "",
-    read: false,
-    createdAt: FieldValue.serverTimestamp()
-  });
 
   const devSnap = await db.collection("users").doc(uid).collection("devices").limit(20).get();
   const tokens = devSnap.docs

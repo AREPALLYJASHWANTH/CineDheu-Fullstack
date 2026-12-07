@@ -107,6 +107,11 @@ service cloud.firestore {
           ]);
       }
 
+      match /followedSeries/{seriesId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow write: if false; // Follow/unfollow and scans run through trusted server routes.
+      }
+
       match /notifications/{notificationId} {
         allow read: if isOwner(userId) || isAdmin();
         allow create, delete: if false;
