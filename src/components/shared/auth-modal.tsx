@@ -45,7 +45,7 @@ export function AuthModal() {
         closeAuthModal();
       } else {
         await signInEmail(email.trim(), password);
-        toast.success("Welcome back to CineDheu");
+        toast.success("Welcome back to NovaFilm");
         closeAuthModal();
       }
     } catch (err) {
@@ -81,9 +81,9 @@ export function AuthModal() {
             ? "Create your account"
             : authModal.mode === "reset"
               ? "Reset password"
-              : "Welcome to CineDheu"
+              : "Welcome to NovaFilm"
         }
-        subtitle="One Firebase identity across CineDheu Web and Android."
+        subtitle="One Firebase identity across NovaFilm Web and Android."
       >
         {authModal.mode !== "reset" && (
           <div className="mb-4 grid grid-cols-2 rounded-xl bg-[#181B25] p-1">

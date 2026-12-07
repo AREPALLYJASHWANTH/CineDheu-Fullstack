@@ -23,9 +23,9 @@ export default function AccountPage() {
     return (
       <div className="mx-auto max-w-lg rounded-3xl border border-white/15 bg-[#11131A] p-8 text-center">
         <UserIcon className="mx-auto mb-3 h-10 w-10 text-[#E50936]" />
-        <h1 className="font-display text-2xl font-extrabold text-white">Your CineDheu Account</h1>
+        <h1 className="font-display text-2xl font-extrabold text-white">Your NovaFilm Account</h1>
         <p className="mt-2 text-xs leading-relaxed text-[#A1A1AA]">
-          Sign in or register to unlock cloud sync, reviews, notifications, and CineDheu VIP membership.
+          Sign in or register to unlock cloud sync, reviews, notifications, and NovaFilm VIP membership.
         </p>
         <div className="mt-5 flex justify-center gap-2">
           <Button onClick={() => openAuthModal({ mode: "signin" })}>Sign in</Button>
@@ -35,7 +35,7 @@ export default function AccountPage() {
     );
   }
 
-  const name = user.displayName || user.email?.split("@")[0] || "CineDheu Member";
+  const name = user.displayName || user.email?.split("@")[0] || "NovaFilm Member";
 
   const handleSaveName = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -235,7 +235,7 @@ export default function AccountPage() {
               <Badge tone={isVip ? "gold" : "default"}>{vip?.membershipType || "FREE"}</Badge>
             </div>
             <div className="text-sm font-bold text-white">
-              {vip?.activeMembership?.planName || (isVip ? "CineDheu VIP" : "Free Tier")}
+              {vip?.activeMembership?.planName || (isVip ? "NovaFilm VIP" : "Free Tier")}
             </div>
             <div className="text-xs text-[#A1A1AA]">
               {isVip && vip?.remainingDays

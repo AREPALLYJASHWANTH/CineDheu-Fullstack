@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   Captions,
+  Check,
   Download,
   Gauge,
   Maximize,
@@ -18,7 +19,8 @@ import {
   Server,
   SkipForward,
   Volume2,
-  VolumeX
+  VolumeX,
+  X
 } from "lucide-react";
 import type { Episode, ExternalSubtitle, StreamItem, StreamsResponse } from "@/lib/schemas/catalogue";
 import { useLibrary } from "@/lib/client/library-store";
@@ -89,9 +91,19 @@ export function VideoPlayer({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hlsRef = useRef<any>(null);
   const dashRef = useRef<any>(null);
+  const resumeHintRef = useRef<number | null>(null);
+  const hideControlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const playableStreams = useMemo(
-    () => streamsData.streams.filter(isBrowserPlayable),
+    () =>
+      streamsData.streams
+        .filter(isBrowserPlayable)
+        .sort((a, b) => qualityRank(b.quality) - qualityRank(a.quality)),
+    [streamsData.streams]
+  );
+
+  const nonPlayableStreams = useMemo(
+    () => streamsData.streams.filter((s) => !isBrowserPlayable(s)),
     [streamsData.streams]
   );
 
@@ -105,8 +117,6 @@ export function VideoPlayer({
     if (prefs.quality !== "auto") {
       const m = list.filter((s) => s.quality.toLowerCase().includes(prefs.quality.toLowerCase()));
       if (m.length) list = m;
-    } else {
-      list.sort((a, b) => qualityRank(b.quality) - qualityRank(a.quality));
     }
     return list[0];
   }, [playableStreams, prefs.audioLanguage, prefs.quality]);
@@ -119,6 +129,7 @@ export function VideoPlayer({
   const [duration, setDuration] = useState(0);
   const [speed, setSpeed] = useState(1);
   const [fullscreen, setFullscreen] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(true);
   const [buffering, setBuffering] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [menuTab, setMenuTab] = useState<"none" | "servers" | "subtitles" | "speed" | "audio">("none");
@@ -138,6 +149,52 @@ export function VideoPlayer({
       return true;
     });
   }, [streamsData.subtitles, currentStream]);
+
+  const bumpControlsVisibility = useCallback(() => {
+    setControlsVisible(true);
+    if (hideControlsTimerRef.current) clearTimeout(hideControlsTimerRef.current);
+    if (fullscreen && playing && menuTab === "none") {
+      hideControlsTimerRef.current = setTimeout(() => {
+        setControlsVisible(false);
+      }, 3500);
+    }
+  }, [fullscreen, playing, menuTab]);
+
+  useEffect(() => {
+    if (!fullscreen || !playing || menuTab !== "none") {
+      setControlsVisible(true);
+      if (hideControlsTimerRef.current) clearTimeout(hideControlsTimerRef.current);
+      return;
+    }
+    bumpControlsVisibility();
+    return () => {
+      if (hideControlsTimerRef.current) clearTimeout(hideControlsTimerRef.current);
+    };
+  }, [fullscreen, playing, menuTab, bumpControlsVisibility]);
+
+  // Keep fullscreen state synchronized with browser back button / gesture exits
+  useEffect(() => {
+    const onFsChange = () => {
+      const active = Boolean(
+        document.fullscreenElement || (document as unknown as { webkitFullscreenElement?: Element }).webkitFullscreenElement
+      );
+      setFullscreen(active);
+      if (!active) {
+        setControlsVisible(true);
+        try {
+          (screen.orientation as unknown as { unlock?: () => void })?.unlock?.();
+        } catch {
+          // ignore unsupported orientation unlock
+        }
+      }
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    document.addEventListener("webkitfullscreenchange", onFsChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onFsChange);
+      document.removeEventListener("webkitfullscreenchange", onFsChange);
+    };
+  }, []);
 
   const persistProgress = useCallback(
     (force = false) => {
@@ -181,7 +238,14 @@ export function VideoPlayer({
     }
 
     const saved = findProgress(contentUrl, episodeId);
-    const resumeAt = saved && saved.positionMs > 10000 ? saved.positionMs / 1000 : 0;
+    const resumeAt =
+      resumeHintRef.current !== null
+        ? resumeHintRef.current
+        : saved && saved.positionMs > 10000
+          ? saved.positionMs / 1000
+          : 0;
+    resumeHintRef.current = null;
+
     const kind = detectStreamKind(currentStream);
 
     const mountStream = async () => {
@@ -196,11 +260,17 @@ export function VideoPlayer({
             hls.attachMedia(video);
             hls.on(HlsMod.Events.MANIFEST_PARSED, () => {
               if (hls.audioTracks?.length) {
-                setHlsAudioTracks(hls.audioTracks.map((t: any, idx: number) => ({ id: idx, name: t.name || t.lang || `Track ${idx + 1}` })));
+                setHlsAudioTracks(
+                  hls.audioTracks.map((t: any, idx: number) => ({
+                    id: idx,
+                    name: t.name || t.lang || `Track ${idx + 1}`
+                  }))
+                );
               }
               if (resumeAt > 0 && Number.isFinite(video.duration) && resumeAt < video.duration - 15) {
                 video.currentTime = resumeAt;
               }
+              video.playbackRate = speed;
               setBuffering(false);
               video.play().catch(() => {});
             });
@@ -217,6 +287,7 @@ export function VideoPlayer({
             });
           } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
             video.src = currentStream.link;
+            video.playbackRate = speed;
           } else {
             throw new Error("HLS playback is not supported in this browser.");
           }
@@ -226,19 +297,20 @@ export function VideoPlayer({
           const player = dashjs.MediaPlayer().create();
           dashRef.current = player;
           player.initialize(video, currentStream.link, true);
+          video.playbackRate = speed;
           setBuffering(false);
         } else if (kind === "mp4") {
           video.src = currentStream.link;
           video.load();
-          if (resumeAt > 0) {
-            const onMeta = () => {
-              if (resumeAt < (video.duration || Infinity) - 15) {
-                video.currentTime = resumeAt;
-              }
-              video.removeEventListener("loadedmetadata", onMeta);
-            };
-            video.addEventListener("loadedmetadata", onMeta);
-          }
+          const onMeta = () => {
+            if (resumeAt > 0 && resumeAt < (video.duration || Infinity) - 15) {
+              video.currentTime = resumeAt;
+            }
+            video.playbackRate = speed;
+            setBuffering(false);
+            video.removeEventListener("loadedmetadata", onMeta);
+          };
+          video.addEventListener("loadedmetadata", onMeta);
           video.play().catch(() => {});
         } else {
           setBuffering(false);
@@ -286,6 +358,16 @@ export function VideoPlayer({
     return () => clearTimeout(t);
   }, [nextCountdown, nextEpisode, contentUrl, title]);
 
+  const switchServer = (nextStream: StreamItem) => {
+    const curPos = videoRef.current?.currentTime || 0;
+    if (curPos > 1) {
+      resumeHintRef.current = curPos;
+    }
+    setCurrentStream(nextStream);
+    setMenuTab("none");
+    toast.success(`Switched to ${nextStream.server}`);
+  };
+
   const loadSubtitleTrack = async (sub: ExternalSubtitle | null) => {
     setMenuTab("none");
     if (!sub) {
@@ -296,7 +378,7 @@ export function VideoPlayer({
     }
     try {
       const res = await fetch(`/api/catalogue/subtitles?url=${encodeURIComponent(sub.url)}`);
-      if (!res.ok) throw new Error("Could not fetch subtitle track.");
+      if (!res.ok) throw new Error("Subtitle track unavailable on server.");
       const text = await res.text();
       const parsed = parseVttCues(text);
       if (!parsed.length) throw new Error("No subtitle cues found.");
@@ -309,29 +391,58 @@ export function VideoPlayer({
     }
   };
 
-  const togglePlay = () => {
+  const togglePlay = useCallback(() => {
     const v = videoRef.current;
     if (!v) return;
     if (v.paused || v.ended) v.play().catch(() => {});
     else v.pause();
-  };
+  }, []);
 
-  const seekBy = (delta: number) => {
+  const seekBy = useCallback((delta: number) => {
     const v = videoRef.current;
     if (!v || !Number.isFinite(v.duration)) return;
     v.currentTime = Math.max(0, Math.min(v.duration, v.currentTime + delta));
-  };
+  }, []);
 
-  const toggleFullscreen = () => {
+  const toggleFullscreen = useCallback(async () => {
     const shell = shellRef.current;
+    const video = videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
     if (!shell) return;
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {});
+
+    const activeFs =
+      document.fullscreenElement || (document as unknown as { webkitFullscreenElement?: Element }).webkitFullscreenElement;
+
+    if (activeFs) {
+      await document.exitFullscreen().catch(() => {});
       setFullscreen(false);
-    } else if (shell.requestFullscreen) {
-      shell.requestFullscreen().then(() => setFullscreen(true)).catch(() => {});
+      return;
     }
-  };
+
+    if (shell.requestFullscreen) {
+      try {
+        await shell.requestFullscreen();
+        setFullscreen(true);
+        // Attempt landscape lock on supported mobile browsers; ignore when disallowed.
+        await (screen.orientation as unknown as { lock?: (o: string) => Promise<void> })
+          ?.lock?.("landscape")
+          .catch(() => {});
+        return;
+      } catch {
+        // fallback below
+      }
+    }
+
+    if (video?.webkitEnterFullscreen) {
+      try {
+        video.webkitEnterFullscreen();
+        return;
+      } catch {
+        // ignore
+      }
+    }
+
+    setFullscreen((f) => !f);
+  }, []);
 
   const togglePip = async () => {
     const v = videoRef.current;
@@ -372,7 +483,7 @@ export function VideoPlayer({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, []);
+  }, [togglePlay, seekBy, toggleFullscreen]);
 
   const activeCueText = useMemo(() => {
     if (!cues.length) return "";
@@ -393,8 +504,22 @@ export function VideoPlayer({
   }
 
   return (
-    <div ref={shellRef} className="relative overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl">
-      <div className="relative aspect-video w-full">
+    <div
+      ref={shellRef}
+      onMouseMove={bumpControlsVisibility}
+      className={
+        fullscreen
+          ? "fixed inset-0 z-50 flex h-[100dvh] w-screen flex-col justify-center overflow-hidden bg-black"
+          : "relative overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl"
+      }
+    >
+      <div
+        className={
+          fullscreen
+            ? "relative flex min-h-0 w-full flex-1 items-center justify-center bg-black"
+            : "relative aspect-video w-full bg-black"
+        }
+      >
         <video
           ref={videoRef}
           playsInline
@@ -424,19 +549,43 @@ export function VideoPlayer({
             setBuffering(false);
             setErrorMsg("Playback error on this server. Try switching servers or downloading.");
           }}
-          onClick={togglePlay}
+          onClick={() => {
+            if (fullscreen) {
+              if (!controlsVisible) {
+                bumpControlsVisibility();
+                return;
+              }
+              bumpControlsVisibility();
+            }
+            togglePlay();
+          }}
           className="h-full w-full cursor-pointer object-contain"
         />
 
         {/* Top bar */}
-        <div className="pointer-events-none absolute left-0 right-0 top-0 flex items-center gap-3 bg-gradient-to-b from-black/80 to-transparent p-4">
-          <Link
-            href={`/details?url=${encodeURIComponent(contentUrl)}`}
-            className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full bg-black/50 text-white hover:bg-[#E50936]"
-            aria-label="Back to details"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
+        <div
+          className={`pointer-events-none absolute left-0 right-0 top-0 z-20 flex items-center gap-3 bg-gradient-to-b from-black/85 via-black/45 to-transparent p-3 sm:p-4 transition-opacity duration-200 ${
+            fullscreen && !controlsVisible ? "opacity-0" : "opacity-100"
+          }`}
+        >
+          {fullscreen ? (
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              className="pointer-events-auto flex h-9 w-9 flex-none items-center justify-center rounded-full bg-black/60 text-white hover:bg-[#E50936]"
+              aria-label="Exit fullscreen"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+          ) : (
+            <Link
+              href={`/details?url=${encodeURIComponent(contentUrl)}`}
+              className="pointer-events-auto flex h-9 w-9 flex-none items-center justify-center rounded-full bg-black/60 text-white hover:bg-[#E50936]"
+              aria-label="Back to details"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+          )}
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-bold text-white">{title}</div>
             <div className="truncate text-[11px] text-white/70">
@@ -454,7 +603,11 @@ export function VideoPlayer({
 
         {/* Subtitle Overlay */}
         {activeCueText && (
-          <div className="pointer-events-none absolute bottom-20 left-4 right-4 text-center">
+          <div
+            className={`pointer-events-none absolute left-4 right-4 z-10 text-center transition-all ${
+              fullscreen ? (controlsVisible ? "bottom-28" : "bottom-8") : "bottom-4"
+            }`}
+          >
             <span
               className="inline-block whitespace-pre-line rounded-lg px-3 py-1 font-semibold"
               style={{
@@ -475,7 +628,7 @@ export function VideoPlayer({
             <AlertTriangle className="mb-2 h-10 w-10 text-[#F59E0B]" />
             <h3 className="text-base font-bold text-white">Playback Error</h3>
             <p className="mt-1 max-w-md text-xs text-[#A1A1AA]">{errorMsg}</p>
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
               <Button size="sm" onClick={() => setMenuTab("servers")}>
                 <Server className="h-3.5 w-3.5" /> Switch Server
               </Button>
@@ -492,7 +645,11 @@ export function VideoPlayer({
 
         {/* Next Episode Overlay */}
         {nextCountdown !== null && nextEpisode && (
-          <div className="absolute bottom-20 right-4 z-20 w-72 rounded-2xl border border-white/20 bg-[#11131A]/95 p-4 shadow-2xl">
+          <div
+            className={`absolute right-4 z-20 w-72 rounded-2xl border border-white/20 bg-[#11131A]/95 p-4 shadow-2xl ${
+              fullscreen ? "bottom-28" : "bottom-4"
+            }`}
+          >
             <div className="text-[11px] font-bold uppercase text-[#FBBF24]">Up next in {nextCountdown}s</div>
             <div className="mt-1 truncate text-sm font-bold text-white">{nextEpisode.title}</div>
             <div className="mt-3 flex gap-2">
@@ -507,117 +664,18 @@ export function VideoPlayer({
             </div>
           </div>
         )}
-
-        {/* Floating Settings Menu */}
-        {menuTab !== "none" && (
-          <div className="absolute bottom-16 right-3 z-20 w-72 max-h-72 overflow-y-auto rounded-2xl border border-white/15 bg-[#11131A]/95 p-3 shadow-2xl backdrop-blur-xl">
-            <div className="mb-2 flex items-center justify-between border-b border-white/10 pb-2 text-xs font-bold text-white">
-              <span className="capitalize">{menuTab}</span>
-              <button type="button" onClick={() => setMenuTab("none")} className="text-[#A1A1AA] hover:text-white">
-                Close
-              </button>
-            </div>
-
-            {menuTab === "servers" && (
-              <div className="space-y-1">
-                {streamsData.streams.map((s, i) => {
-                  const playable = isBrowserPlayable(s);
-                  return (
-                    <button
-                      key={i}
-                      type="button"
-                      disabled={!playable}
-                      onClick={() => {
-                        setCurrentStream(s);
-                        setMenuTab("none");
-                      }}
-                      className={`flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-xs ${
-                        currentStream?.link === s.link
-                          ? "bg-[#E50936]/20 text-white"
-                          : playable
-                            ? "text-[#D4D4D8] hover:bg-white/10"
-                            : "opacity-45 text-[#71717A]"
-                      }`}
-                    >
-                      <span className="truncate pr-2">{s.server}</span>
-                      <span className="text-[10px] font-bold">{playable ? shortQuality(s.quality) || "PLAY" : "MKV"}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {menuTab === "subtitles" && (
-              <div className="space-y-1">
-                <button
-                  type="button"
-                  onClick={() => loadSubtitleTrack(null)}
-                  className={`block w-full rounded-xl px-2.5 py-2 text-left text-xs ${!activeSub ? "bg-[#E50936]/20 text-white" : "text-[#D4D4D8] hover:bg-white/10"}`}
-                >
-                  Off
-                </button>
-                {mergedSubtitles.map((s, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => loadSubtitleTrack(s)}
-                    className={`block w-full rounded-xl px-2.5 py-2 text-left text-xs ${activeSub?.url === s.url ? "bg-[#E50936]/20 text-white" : "text-[#D4D4D8] hover:bg-white/10"}`}
-                  >
-                    {s.label} ({s.format.toUpperCase()})
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {menuTab === "speed" && (
-              <div className="space-y-1">
-                {[0.5, 0.75, 1, 1.25, 1.5, 2].map((sp) => (
-                  <button
-                    key={sp}
-                    type="button"
-                    onClick={() => {
-                      if (videoRef.current) videoRef.current.playbackRate = sp;
-                      setSpeed(sp);
-                      setMenuTab("none");
-                    }}
-                    className={`block w-full rounded-xl px-2.5 py-2 text-left text-xs ${speed === sp ? "bg-[#E50936]/20 text-white" : "text-[#D4D4D8] hover:bg-white/10"}`}
-                  >
-                    {sp}×
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {menuTab === "audio" && (
-              <div className="space-y-1">
-                {hlsAudioTracks.length > 0 ? (
-                  hlsAudioTracks.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => {
-                        if (hlsRef.current) hlsRef.current.audioTrack = t.id;
-                        setActiveHlsTrack(t.id);
-                        setMenuTab("none");
-                      }}
-                      className={`block w-full rounded-xl px-2.5 py-2 text-left text-xs ${activeHlsTrack === t.id ? "bg-[#E50936]/20 text-white" : "text-[#D4D4D8] hover:bg-white/10"}`}
-                    >
-                      {t.name}
-                    </button>
-                  ))
-                ) : (
-                  <p className="text-[11px] text-[#71717A]">
-                    Switch servers to change audio language for MP4 sources.
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
-        )}
       </div>
 
-      {/* Bottom Controls */}
-      <div className="space-y-2 bg-[#11131A] px-3 py-2.5">
+      {/* Bottom Controls: overlaid at bottom in fullscreen, docked cleanly below video in normal view */}
+      <div
+        className={
+          fullscreen
+            ? `absolute inset-x-0 bottom-0 z-20 space-y-2 bg-gradient-to-t from-black/95 via-black/80 to-transparent px-4 pb-5 pt-10 transition-opacity duration-200 ${
+                controlsVisible ? "opacity-100" : "pointer-events-none opacity-0"
+              }`
+            : "space-y-2 bg-[#11131A] px-3 py-2.5"
+        }
+      >
         <input
           type="range"
           min={0}
@@ -629,10 +687,11 @@ export function VideoPlayer({
             const val = Number(e.target.value);
             if (videoRef.current) videoRef.current.currentTime = val;
             setCurrentTime(val);
+            bumpControlsVisibility();
           }}
           className="h-1.5 w-full cursor-pointer accent-[#E50936]"
         />
-        <div className="flex flex-wrap items-center gap-2 text-xs text-white">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs text-white sm:gap-2">
           <button type="button" onClick={togglePlay} aria-label="Play or pause" className="rounded-lg p-1.5 hover:bg-white/10">
             {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4 fill-current" />}
           </button>
@@ -681,7 +740,9 @@ export function VideoPlayer({
             <button
               type="button"
               onClick={() => setMenuTab((t) => (t === "servers" ? "none" : "servers"))}
-              className="inline-flex items-center gap-1 rounded-lg bg-white/5 px-2 py-1 text-[11px] font-semibold hover:bg-white/15"
+              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors ${
+                menuTab === "servers" ? "bg-[#E50936] text-white" : "bg-white/10 text-white hover:bg-white/20"
+              }`}
             >
               <Server className="h-3.5 w-3.5" /> Server
             </button>
@@ -717,6 +778,192 @@ export function VideoPlayer({
           </div>
         </div>
       </div>
+
+      {/* Unclipped Bottom-Sheet / Centered Modal for Servers, Subtitles, Speed & Audio */}
+      {menuTab !== "none" && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setMenuTab("none")}
+          className={
+            fullscreen
+              ? "absolute inset-0 z-30 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+              : "fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-3 backdrop-blur-sm sm:items-center"
+          }
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[75vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-white/15 bg-[#11131A] shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 text-sm font-bold text-white">
+              <span className="capitalize">
+                {menuTab === "servers" ? `Switch Server (${playableStreams.length} playable)` : menuTab}
+              </span>
+              <button
+                type="button"
+                onClick={() => setMenuTab("none")}
+                aria-label="Close menu"
+                className="rounded-lg p-1 text-[#A1A1AA] hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto p-3">
+              {menuTab === "servers" && (
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    {playableStreams.map((s, i) => {
+                      const active = currentStream?.link === s.link;
+                      return (
+                        <button
+                          key={`play-${i}`}
+                          type="button"
+                          onClick={() => switchServer(s)}
+                          className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs transition-colors ${
+                            active
+                              ? "border-[#E50936] bg-[#E50936]/15 text-white"
+                              : "border-white/10 bg-[#181B25] text-[#E4E4E7] hover:border-white/25"
+                          }`}
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate font-semibold">{s.server}</div>
+                            <div className="text-[10px] text-[#A1A1AA]">
+                              {[shortQuality(s.quality) || "HD", detectStreamKind(s).toUpperCase(), s.language]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </div>
+                          </div>
+                          {active ? (
+                            <span className="inline-flex flex-none items-center gap-1 rounded-md bg-[#E50936] px-2 py-0.5 text-[10px] font-bold text-white">
+                              <Check className="h-3 w-3" /> Active
+                            </span>
+                          ) : (
+                            <span className="flex-none rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-bold text-white">
+                              Switch
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {nonPlayableStreams.length > 0 && (
+                    <div className="space-y-1.5 border-t border-white/10 pt-2.5">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-[#71717A]">
+                        External / MKV Download Links
+                      </div>
+                      {nonPlayableStreams.map((s, i) => (
+                        <a
+                          key={`dl-${i}`}
+                          href={s.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex w-full items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#0D0F17] px-3 py-2 text-left text-xs text-[#A1A1AA] hover:border-white/25 hover:text-white"
+                        >
+                          <span className="truncate">{s.server}</span>
+                          <span className="inline-flex flex-none items-center gap-1 rounded-md bg-white/10 px-2 py-0.5 text-[10px] font-bold text-[#FBBF24]">
+                            <Download className="h-3 w-3" /> {shortQuality(s.quality) || "MKV"}
+                          </span>
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {menuTab === "subtitles" && (
+                <div className="space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => loadSubtitleTrack(null)}
+                    className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs ${
+                      !activeSub ? "border-[#E50936] bg-[#E50936]/15 text-white" : "border-white/10 bg-[#181B25] text-[#D4D4D8] hover:border-white/25"
+                    }`}
+                  >
+                    <span>Off</span>
+                    {!activeSub && <Check className="h-3.5 w-3.5 text-[#E50936]" />}
+                  </button>
+                  {mergedSubtitles.length === 0 ? (
+                    <p className="py-2 text-center text-xs text-[#71717A]">No subtitles available for this stream.</p>
+                  ) : (
+                    mergedSubtitles.map((s, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => loadSubtitleTrack(s)}
+                        className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs ${
+                          activeSub?.url === s.url
+                            ? "border-[#E50936] bg-[#E50936]/15 text-white"
+                            : "border-white/10 bg-[#181B25] text-[#D4D4D8] hover:border-white/25"
+                        }`}
+                      >
+                        <span>
+                          {s.label} ({s.format.toUpperCase()})
+                        </span>
+                        {activeSub?.url === s.url && <Check className="h-3.5 w-3.5 text-[#E50936]" />}
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+
+              {menuTab === "speed" && (
+                <div className="grid grid-cols-3 gap-2">
+                  {[0.5, 0.75, 1, 1.25, 1.5, 2].map((sp) => (
+                    <button
+                      key={sp}
+                      type="button"
+                      onClick={() => {
+                        if (videoRef.current) videoRef.current.playbackRate = sp;
+                        setSpeed(sp);
+                        setMenuTab("none");
+                      }}
+                      className={`rounded-xl border px-3 py-2.5 text-center text-xs font-bold ${
+                        speed === sp
+                          ? "border-[#E50936] bg-[#E50936]/15 text-white"
+                          : "border-white/10 bg-[#181B25] text-[#D4D4D8] hover:border-white/25"
+                      }`}
+                    >
+                      {sp}×
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {menuTab === "audio" && (
+                <div className="space-y-1.5">
+                  {hlsAudioTracks.length > 0 ? (
+                    hlsAudioTracks.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => {
+                          if (hlsRef.current) hlsRef.current.audioTrack = t.id;
+                          setActiveHlsTrack(t.id);
+                          setMenuTab("none");
+                        }}
+                        className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs ${
+                          activeHlsTrack === t.id
+                            ? "border-[#E50936] bg-[#E50936]/15 text-white"
+                            : "border-white/10 bg-[#181B25] text-[#D4D4D8] hover:border-white/25"
+                        }`}
+                      >
+                        <span>{t.name}</span>
+                        {activeHlsTrack === t.id && <Check className="h-3.5 w-3.5 text-[#E50936]" />}
+                      </button>
+                    ))
+                  ) : (
+                    <p className="rounded-xl border border-white/10 bg-[#181B25] p-3 text-xs text-[#A1A1AA]">
+                      For MP4 streams, switch servers under the <strong>Server</strong> tab to pick another audio language.
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

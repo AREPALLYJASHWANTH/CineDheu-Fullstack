@@ -45,21 +45,21 @@ export function PosterCard({
         </Link>
 
         {/* Top badges */}
-        <div className="pointer-events-none absolute left-2 right-2 top-2 flex flex-wrap items-center justify-between gap-1">
+        <div className="pointer-events-none absolute left-1.5 right-1.5 top-1.5 flex flex-wrap items-center justify-between gap-1">
           <div className="flex flex-wrap items-center gap-1">
             {item.accessLevel === "vip_only" && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-gradient-to-r from-[#FBBF24] to-[#D97706] px-1.5 py-0.5 text-[10px] font-extrabold text-black shadow">
+              <span className="inline-flex items-center gap-0.5 rounded-md bg-gradient-to-r from-[#FBBF24] to-[#D97706] px-1 py-0.5 text-[9px] font-extrabold text-black shadow">
                 <Crown className="h-2.5 w-2.5" /> VIP
               </span>
             )}
             {quality && (
-              <span className="rounded-md bg-black/75 px-1.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
+              <span className="rounded-md bg-black/75 px-1 py-0.5 text-[9px] font-bold text-white backdrop-blur-sm">
                 {quality}
               </span>
             )}
           </div>
           {item.rating && (
-            <span className="inline-flex items-center gap-0.5 rounded-md bg-black/75 px-1.5 py-0.5 text-[10px] font-bold text-[#FBBF24] backdrop-blur-sm">
+            <span className="inline-flex items-center gap-0.5 rounded-md bg-black/75 px-1 py-0.5 text-[9px] font-bold text-[#FBBF24] backdrop-blur-sm">
               <Star className="h-2.5 w-2.5 fill-current" />
               {item.rating}
             </span>
@@ -67,13 +67,13 @@ export function PosterCard({
         </div>
 
         {/* Hover actions */}
-        <div className="absolute bottom-2 right-2 flex items-center gap-1.5 opacity-95 md:opacity-0 md:transition-opacity md:group-hover:opacity-100">
+        <div className="absolute bottom-1.5 right-1.5 flex items-center gap-1 opacity-95 md:opacity-0 md:transition-opacity md:group-hover:opacity-100">
           <Link
             href={playUrl}
             aria-label={`Play ${item.title}`}
-            className="focus-ring flex h-8 w-8 items-center justify-center rounded-full bg-[#E50936] text-white shadow-lg hover:bg-[#B3062A]"
+            className="focus-ring flex h-6 w-6 items-center justify-center rounded-full bg-[#E50936] text-white shadow-lg hover:bg-[#B3062A] sm:h-7 sm:w-7"
           >
-            <Play className="h-3.5 w-3.5 fill-current" />
+            <Play className="h-3 w-3 fill-current" />
           </Link>
           <button
             type="button"
@@ -82,13 +82,13 @@ export function PosterCard({
               toggleWatchlist(item);
             }}
             aria-label={inWatchlist ? "Remove from watchlist" : "Add to watchlist"}
-            className={`focus-ring flex h-8 w-8 items-center justify-center rounded-full border backdrop-blur-md transition-colors ${
+            className={`focus-ring flex h-6 w-6 items-center justify-center rounded-full border backdrop-blur-md transition-colors sm:h-7 sm:w-7 ${
               inWatchlist
                 ? "border-[#E50936] bg-[#E50936]/30 text-white"
                 : "border-white/25 bg-black/65 text-white hover:bg-black/85"
             }`}
           >
-            {inWatchlist ? <Check className="h-3.5 w-3.5" /> : <Bookmark className="h-3.5 w-3.5" />}
+            {inWatchlist ? <Check className="h-3 w-3" /> : <Bookmark className="h-3 w-3" />}
           </button>
         </div>
 
@@ -99,14 +99,14 @@ export function PosterCard({
         )}
       </div>
 
-      <div className="flex flex-1 flex-col gap-0.5 p-2.5">
+      <div className="flex flex-1 flex-col gap-0.5 p-1.5 sm:p-2">
         <Link
           href={detailsUrl}
-          className="line-clamp-2 text-xs font-semibold leading-snug text-white hover:text-[#FF2D55]"
+          className="line-clamp-2 text-[11px] font-semibold leading-tight text-white hover:text-[#FF2D55] sm:text-xs"
         >
           {cleanDisplayTitle(item.title)}
         </Link>
-        <div className="mt-auto flex items-center gap-1.5 pt-1 text-[10px] text-[#71717A]">
+        <div className="mt-auto flex items-center gap-1 pt-0.5 text-[9px] text-[#71717A] sm:text-[10px]">
           <span>{mediaTypeLabel(item.type)}</span>
           {item.language && (
             <>

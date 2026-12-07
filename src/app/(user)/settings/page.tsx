@@ -194,7 +194,7 @@ export default function SettingsPage() {
                     type="button"
                     onClick={() => {
                       if (locked) {
-                        toast.info("Upgrade to CineDheu VIP to unlock exclusive themes.");
+                        toast.info("Upgrade to NovaFilm VIP to unlock exclusive themes.");
                         return;
                       }
                       updatePrefs({ profileTheme: t.id });
@@ -270,10 +270,10 @@ export default function SettingsPage() {
           <Card className="space-y-3">
             <h2 className="font-display text-base font-bold text-white">PWA App</h2>
             <p className="text-xs text-[#A1A1AA]">
-              Install CineDheu to your home screen for quick launch and cached shell browsing. Video segments are never cached.
+              Install NovaFilm to your home screen for quick launch and cached shell browsing. Video segments are never cached.
             </p>
             <Button size="sm" variant="secondary" onClick={handleInstallPwa} className="w-full">
-              <Download className="h-3.5 w-3.5" /> Install CineDheu App
+              <Download className="h-3.5 w-3.5" /> Install NovaFilm App
             </Button>
           </Card>
         </aside>

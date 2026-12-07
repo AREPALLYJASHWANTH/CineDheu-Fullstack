@@ -170,7 +170,7 @@ export function DheuAiWidget() {
             "Recommend a Bengali movie",
             "What is Panchayat about?",
             "Best thriller anime",
-            "How does CineDheu VIP work?"
+            "How does NovaFilm VIP work?"
           ].map((s) => (
             <button
               key={s}

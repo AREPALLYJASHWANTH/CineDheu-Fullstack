@@ -32,7 +32,7 @@ export function MaintenanceScreen({
   const effectiveMessage =
     message ??
     appConfig?.maintenanceMessage ??
-    `${appName || appConfig?.appName || "CineDheu"} is undergoing scheduled maintenance. Please check back soon.`;
+    `${appName || appConfig?.appName || "NovaFilm"} is undergoing scheduled maintenance. Please check back soon.`;
   const effectiveStatusNote = statusNote ?? appConfig?.maintenanceStatusNote ?? "";
   const effectiveReopenAt = expectedReopenAt !== undefined ? expectedReopenAt : appConfig?.expectedReopenAt;
   const effectiveSupportEmail = supportEmail ?? appConfig?.supportEmail ?? "";

@@ -1,15 +1,15 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("CineDheu User Panel + Admin + VIP E2E", () => {
+test.describe("NovaFilm User Panel + Admin + VIP E2E", () => {
   test("guest can browse home, navigate to browse & search, and view VIP pricing", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByText("CineDheu")).toBeVisible();
+    await expect(page.getByText("NovaFilm")).toBeVisible();
 
     await page.goto("/browse");
     await expect(page.getByRole("heading", { name: /Browse/i })).toBeVisible();
 
     await page.goto("/vip");
-    await expect(page.getByRole("heading", { name: /CineDheu VIP/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /NovaFilm/i })).toBeVisible();
   });
 
   test("/admin enforces authentication gate for unauthenticated visitors", async ({ page }) => {

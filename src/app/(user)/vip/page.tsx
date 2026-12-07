@@ -108,7 +108,7 @@ function VipInner() {
       .then(async (res) => {
         const json = await res.json();
         if (res.ok && json.verified) {
-          toast.success("Payment verified! Your CineDheu VIP membership is active.");
+          toast.success("Payment verified! Your NovaFilm VIP membership is active.");
           await refreshSessionAndVip();
           await loadVipData();
         } else {
@@ -212,7 +212,7 @@ function VipInner() {
           <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FBBF24]/20 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#FBBF24]">
-                <Crown className="h-3.5 w-3.5" /> CineDheu VIP Membership
+                <Crown className="h-3.5 w-3.5" /> NovaFilm VIP Membership
               </span>
               {user && isVip && <VipBadge />}
               {user && !isVip && (
@@ -222,7 +222,7 @@ function VipInner() {
               )}
             </div>
             <h1 className="font-display text-xl font-extrabold text-white sm:text-2xl md:text-3xl [overflow-wrap:anywhere]">
-              {user ? user.displayName || user.email : "Elevate Your CineDheu Experience"}
+              {user ? user.displayName || user.email : "Elevate Your NovaFilm Experience"}
             </h1>
             <p className="max-w-xl text-xs text-[#D4D4D8] md:text-sm">
               Unlock VIP-only movies, series, episodes, curated categories, exclusive dark-gold profile themes, and VIP member badges.
@@ -234,7 +234,7 @@ function VipInner() {
               {isVip ? "Active Plan" : "Current Status"}
             </div>
             <div className="mt-1 font-display text-lg font-extrabold text-white">
-              {active?.planName || (isVip ? "CineDheu VIP" : "FREE Tier")}
+              {active?.planName || (isVip ? "NovaFilm VIP" : "FREE Tier")}
             </div>
             {user && active ? (
               <div className="mt-2 space-y-1 text-[11px] text-[#A1A1AA]">
@@ -401,7 +401,7 @@ function VipInner() {
               <Ticket className="h-4 w-4 text-[#FBBF24]" /> Have a VIP Redeem Code?
             </h2>
             <p className="text-xs text-[#A1A1AA]">
-              Enter an admin-issued redeem code to unlock CineDheu VIP features immediately on your signed-in account.
+              Enter an admin-issued redeem code to unlock NovaFilm VIP features immediately on your signed-in account.
             </p>
           </div>
           <form onSubmit={handleRedeemCode} className="flex w-full max-w-md flex-wrap gap-2 sm:flex-nowrap">

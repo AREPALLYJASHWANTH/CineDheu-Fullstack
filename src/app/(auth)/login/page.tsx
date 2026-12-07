@@ -44,19 +44,16 @@ function LoginFormInner() {
     <div className="flex min-h-screen items-center justify-center px-4 py-12">
       <div className="w-full max-w-md rounded-3xl border border-white/15 bg-[#11131A] p-7 shadow-2xl">
         <Link href="/" className="mb-5 inline-flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#FF2D55] to-[#B3062A]">
-            <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white">
-              <path d="M8 5.5v13l11-6.5-11-6.5Z" />
-            </svg>
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/novafilm-logo.jpg" alt="NovaFilm logo" className="h-9 w-9 rounded-xl object-cover ring-1 ring-white/20" />
           <span className="font-display text-xl font-extrabold text-white">
-            Cine<span className="text-[#E50936]">Dheu</span>
+            Nova<span className="text-[#E50936]">Film</span>
           </span>
         </Link>
 
         <h1 className="font-display text-2xl font-extrabold text-white">Sign in</h1>
         <p className="mt-1 text-xs text-[#A1A1AA]">
-          Sign in with your CineDheu Firebase account or continue browsing as a guest.
+          Sign in with your NovaFilm Firebase account or continue browsing as a guest.
         </p>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-3">

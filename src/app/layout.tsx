@@ -7,13 +7,13 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta" });
 
 export const metadata: Metadata = {
-  title: "CineDheu — Stream Movies, Series, Natok & Anime",
+  title: "NovaFilm — Stream Movies, Series, Natok & Anime",
   description:
-    "Discover and stream movies, series, Bengali natok, and anime with CineDheu. Browse as guest or sign in for cloud sync, reviews, notifications, and VIP membership.",
+    "Discover and stream movies, series, Bengali natok, and anime with NovaFilm. Browse as guest or sign in for cloud sync, reviews, notifications, and VIP membership.",
   manifest: "/manifest.webmanifest",
   icons: {
-    icon: "/icons/icon-192.png",
-    apple: "/icons/icon-192.png"
+    icon: "/novafilm-logo.jpg",
+    apple: "/novafilm-logo.jpg"
   }
 };
 

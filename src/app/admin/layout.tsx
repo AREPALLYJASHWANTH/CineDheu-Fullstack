@@ -118,11 +118,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <div className="flex min-h-screen items-center justify-center bg-[#08090D] px-4 py-12">
         <div className="w-full max-w-md rounded-3xl border border-white/15 bg-[#11131A] p-7 shadow-2xl">
           <div className="mb-4 flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#FF2D55] to-[#B3062A]">
-              <Shield className="h-4 w-4 text-white" />
-            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/novafilm-logo.jpg" alt="NovaFilm logo" className="h-9 w-9 rounded-xl object-cover ring-1 ring-white/20" />
             <div>
-              <h1 className="font-display text-lg font-extrabold text-white">CineDheu Admin</h1>
+              <h1 className="font-display text-lg font-extrabold text-white">NovaFilm Admin</h1>
               <p className="text-[11px] text-[#71717A]">Firebase Auth + verified admin custom claim</p>
             </div>
           </div>
@@ -228,11 +227,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const sidebarContent = (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center gap-2.5 border-b border-white/10 px-4">
-        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#FF2D55] to-[#B3062A]">
-          <Shield className="h-4 w-4 text-white" />
-        </span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/novafilm-logo.jpg" alt="NovaFilm logo" className="h-8 w-8 rounded-xl object-cover ring-1 ring-white/20" />
         <span className="font-display text-base font-extrabold text-white">
-          Cine<span className="text-[#E50936]">Dheu</span>
+          Nova<span className="text-[#E50936]">Film</span>
         </span>
         <span className="ml-auto rounded-md border border-[#E50936]/35 bg-[#E50936]/15 px-1.5 py-0.5 text-[10px] font-bold uppercase text-[#FF6B86]">
           Admin
@@ -313,17 +311,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-white/10 bg-[#08090D]/90 px-4 backdrop-blur-xl md:px-6">
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-white/10 bg-[#08090D]/55 px-4 backdrop-blur-2xl md:px-6">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setDrawerOpen((o) => !o)}
               aria-label="Toggle admin menu"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#11131A] text-white lg:hidden"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-white backdrop-blur-md lg:hidden"
             >
               {drawerOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
-            <span className="font-display text-sm font-bold text-white">CineDheu Administration</span>
+            <span className="font-display text-sm font-bold text-white">NovaFilm Administration</span>
           </div>
           <div className="flex items-center gap-2">
             <Button

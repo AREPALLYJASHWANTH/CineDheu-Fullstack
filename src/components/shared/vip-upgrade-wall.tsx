@@ -23,13 +23,13 @@ export function VipUpgradeWall({
         <Crown className="h-7 w-7" />
       </div>
       <span className="inline-flex items-center gap-1 rounded-full border border-[#FBBF24]/40 bg-[#FBBF24]/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#FBBF24]">
-        <Sparkles className="h-3 w-3" /> CineDheu VIP Exclusive
+        <Sparkles className="h-3 w-3" /> NovaFilm VIP Exclusive
       </span>
       <h2 className="mt-3 font-display text-2xl font-extrabold text-white">
-        {title ? `Unlock "${title}" with VIP` : "CineDheu VIP Membership Required"}
+        {title ? `Unlock "${title}" with VIP` : "NovaFilm VIP Membership Required"}
       </h2>
       <p className="mx-auto mt-2 max-w-md text-sm text-[#A1A1AA]">
-        {reason || "This title or stream requires an active CineDheu VIP membership. Upgrade to unlock VIP-only movies, series, episodes, and exclusive profile themes."}
+        {reason || "This title or stream requires an active NovaFilm VIP membership. Upgrade to unlock VIP-only movies, series, episodes, and exclusive profile themes."}
       </p>
 
       <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -40,7 +40,7 @@ export function VipUpgradeWall({
             onClick={() =>
               openAuthModal({
                 mode: "signin",
-                reason: "Sign in first, then activate CineDheu VIP to unlock this title."
+                reason: "Sign in first, then activate NovaFilm VIP to unlock this title."
               })
             }
           >

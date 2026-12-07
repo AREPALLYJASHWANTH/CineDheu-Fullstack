@@ -1,7 +1,7 @@
 {
-  "name": "CineDheu — Stream Movies & Series",
-  "short_name": "CineDheu",
-  "description": "Discover and stream movies, series, Bengali natok, and anime with CineDheu.",
+  "name": "NovaFilm — Stream Movies & Series",
+  "short_name": "NovaFilm",
+  "description": "Discover and stream movies, series, Bengali natok, and anime with NovaFilm.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
@@ -10,6 +10,12 @@
   "theme_color": "#08090D",
   "categories": ["entertainment", "video"],
   "icons": [
+    {
+      "src": "/novafilm-logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
     {
       "src": "/icons/icon-192.png",
       "sizes": "192x192",
@@ -21,12 +27,6 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
-    },
-    {
-      "src": "/icons/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
     }
   ]
 }

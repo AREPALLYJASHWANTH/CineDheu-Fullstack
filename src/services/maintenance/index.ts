@@ -39,12 +39,12 @@ export interface PublicAppConfig {
 }
 
 export const DEFAULT_APP_CONFIG: PublicAppConfig = {
-  appName: "CineDheu",
+  appName: "NovaFilm",
   supportEmail: "",
   banner: "",
   maintenanceMode: false,
   maintenanceHeadline: "Scheduled Maintenance",
-  maintenanceMessage: "CineDheu is getting a tune-up. We will be back shortly.",
+  maintenanceMessage: "NovaFilm is getting a tune-up. We will be back shortly.",
   maintenanceStatusNote: "",
   expectedReopenAt: null,
   defaultQuality: "auto",

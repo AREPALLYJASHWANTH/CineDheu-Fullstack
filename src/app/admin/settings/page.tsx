@@ -16,13 +16,13 @@ export default function AdminSettingsPage() {
   const [previewOpen, setPreviewOpen] = useState(false);
 
   const [form, setForm] = useState({
-    appName: "CineDheu",
+    appName: "NovaFilm",
     supportEmail: "",
     banner: "",
     maintenanceMode: false,
     maintenanceHeadline: "Scheduled Maintenance",
     maintenanceMessage:
-      "CineDheu is undergoing scheduled maintenance to improve streaming reliability. Please check back shortly.",
+      "NovaFilm is undergoing scheduled maintenance to improve streaming reliability. Please check back shortly.",
     maintenanceStatusNote: "",
     expectedReopenLocal: "",
     defaultQuality: "auto" as "auto" | "4K" | "1080p" | "720p" | "480p",
@@ -50,7 +50,7 @@ export default function AdminSettingsPage() {
       const s = json.settings || {};
       const reopenIso = s.expectedReopenAt ? new Date(s.expectedReopenAt).toISOString().slice(0, 16) : "";
       setForm({
-        appName: s.appName || "CineDheu",
+        appName: s.appName || "NovaFilm",
         supportEmail: s.supportEmail || "",
         banner: s.banner || "",
         maintenanceMode: Boolean(s.maintenanceMode),

@@ -210,7 +210,7 @@ export function PosterRow({
       {items.map((item) => (
         <div
           key={item.link}
-          className="w-[138px] flex-none snap-start sm:w-[160px] md:w-[182px]"
+          className="w-[106px] flex-none snap-start sm:w-[126px] md:w-[144px] lg:w-[152px]"
         >
           <PosterCard item={item} />
         </div>

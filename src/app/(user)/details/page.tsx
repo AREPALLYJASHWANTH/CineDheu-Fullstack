@@ -356,21 +356,21 @@ function DetailsInner() {
 
       {/* Cast & Screenshots */}
       {details.cast.length > 0 && (
-        <section className="space-y-3 rounded-2xl border border-white/10 bg-[#11131A] p-5">
-          <h2 className="font-display text-lg font-bold text-white">Cast</h2>
-          <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
+        <section className="space-y-2.5 rounded-2xl border border-white/10 bg-[#11131A] p-4 sm:p-5">
+          <h2 className="font-display text-base font-bold text-white sm:text-lg">Cast</h2>
+          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
             {details.cast.map((c) => (
-              <div key={c.name} className="w-28 flex-none rounded-xl border border-white/10 bg-[#181B25] p-2.5 text-center">
+              <div key={c.name} className="w-[82px] flex-none rounded-xl border border-white/10 bg-[#181B25]/85 p-2 text-center sm:w-[92px]">
                 {c.image ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={c.image} alt={c.name} className="mx-auto h-16 w-16 rounded-full object-cover" />
+                  <img src={c.image} alt={c.name} className="mx-auto h-11 w-11 rounded-full object-cover ring-1 ring-white/15 sm:h-12 sm:w-12" />
                 ) : (
-                  <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-white/10 text-sm font-bold">
+                  <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-xs font-bold sm:h-12 sm:w-12">
                     {c.name.slice(0, 2)}
                   </div>
                 )}
-                <div className="mt-2 truncate text-xs font-semibold text-white">{c.name}</div>
-                {c.role && <div className="truncate text-[10px] text-[#71717A]">{c.role}</div>}
+                <div className="mt-1.5 truncate text-[11px] font-semibold text-white">{c.name}</div>
+                {c.role && <div className="truncate text-[9px] text-[#71717A]">{c.role}</div>}
               </div>
             ))}
           </div>
@@ -396,13 +396,13 @@ function DetailsInner() {
         </section>
       )}
 
-      {/* Community Verdict + CineDheu Member Reviews */}
+      {/* Community Verdict + NovaFilm Member Reviews */}
       <section className="grid gap-6 md:grid-cols-3">
         <div className="space-y-4 rounded-2xl border border-white/10 bg-[#11131A] p-5 md:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="flex items-center gap-2 font-display text-lg font-bold text-white">
-                <MessageSquare className="h-4 w-4 text-[#E50936]" /> CineDheu Member Reviews
+                <MessageSquare className="h-4 w-4 text-[#E50936]" /> NovaFilm Member Reviews
               </h2>
               <p className="text-xs text-[#71717A]">
                 Separate from TMDb ratings. Moderated before public display.
@@ -437,7 +437,7 @@ function DetailsInner() {
           )}
 
           {reviews.length === 0 ? (
-            <p className="text-xs text-[#71717A]">No approved CineDheu member reviews yet.</p>
+            <p className="text-xs text-[#71717A]">No approved NovaFilm member reviews yet.</p>
           ) : (
             <div className="space-y-3">
               {reviews.map((r) => (
@@ -460,7 +460,7 @@ function DetailsInner() {
           <h3 className="font-display text-base font-bold text-white">Ratings &amp; Verdict</h3>
           <div className="space-y-2 text-xs">
             <div className="flex justify-between rounded-xl bg-[#181B25] p-3">
-              <span className="text-[#A1A1AA]">CineDheu Members</span>
+              <span className="text-[#A1A1AA]">NovaFilm Members</span>
               <strong className="text-white">
                 {details.memberReviewSummary?.approvedCount
                   ? `${details.memberReviewSummary.averageRating}/10 (${details.memberReviewSummary.approvedCount})`

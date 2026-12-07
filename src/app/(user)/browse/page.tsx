@@ -67,7 +67,7 @@ function BrowseInner() {
       }
       return {
         title: titleParam || "Browse Catalogue",
-        subtitle: "All movies, series, Bengali natok, and anime across CineDheu.",
+        subtitle: "All movies, series, Bengali natok, and anime across NovaFilm.",
         items: dedupeByLink(home.sections.flatMap((s) => s.items))
       };
     }
@@ -248,7 +248,7 @@ function BrowseInner() {
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6">
+        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 sm:gap-3 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
           {visible.map((item) => (
             <PosterCard key={item.link} item={item} />
           ))}

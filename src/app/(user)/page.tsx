@@ -114,7 +114,7 @@ export default function HomePage() {
           <div className="space-y-0.5">
             <div className="flex items-center gap-2 text-xs font-bold text-white">
               <Sparkles className="h-4 w-4 text-[#E50936]" />
-              <span>Welcome to CineDheu</span>
+              <span>Welcome to NovaFilm</span>
             </div>
             <p className="text-xs text-[#A1A1AA]">
               Browse the full catalogue as a guest, or sign in to sync your watchlist, reviews, notifications, and VIP membership.
@@ -225,7 +225,7 @@ export default function HomePage() {
                   {cleanDisplayTitle(activeHero.title)}
                 </h1>
                 <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#D4D4D8] md:text-sm">
-                  {activeHero.synopsis || activeHero.uploadTime || "Stream in HD on CineDheu."}
+                  {activeHero.synopsis || activeHero.uploadTime || "Stream in HD on NovaFilm."}
                 </p>
 
                 <div className="mt-5 flex flex-wrap items-center gap-2.5">
@@ -348,7 +348,7 @@ export default function HomePage() {
             return (
               <div
                 key={p.progressKey}
-                className="group relative w-64 flex-none snap-start overflow-hidden rounded-xl border border-white/10 bg-[#12141E] transition-all duration-300 hover:-translate-y-1 hover:border-white/30 hover:shadow-[0_14px_30px_rgba(0,0,0,0.85)] sm:w-72"
+                className="group relative w-52 flex-none snap-start overflow-hidden rounded-xl border border-white/10 bg-[#12141E] transition-all duration-300 hover:-translate-y-1 hover:border-white/30 hover:shadow-[0_14px_30px_rgba(0,0,0,0.85)] sm:w-60"
               >
                 <Link
                   href={`/watch?url=${encodeURIComponent(p.contentUrl)}${p.episodeId ? `&ep=${encodeURIComponent(p.episodeId)}` : ""}&title=${encodeURIComponent(p.title)}`}
@@ -362,17 +362,17 @@ export default function HomePage() {
                       className="h-full w-full object-cover opacity-85 transition-transform duration-500 group-hover:scale-105 group-hover:opacity-100"
                     />
                     <div className="absolute inset-0 flex items-center justify-center bg-black/30">
-                      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-black shadow-xl transition-transform group-hover:scale-110">
-                        <Play className="h-4 w-4 fill-current" />
+                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-black shadow-xl transition-transform group-hover:scale-110">
+                        <Play className="h-3.5 w-3.5 fill-current" />
                       </span>
                     </div>
                     <div className="absolute bottom-0 left-0 right-0 h-1 bg-white/25">
                       <div className="h-full bg-[#E50936]" style={{ width: `${pct}%` }} />
                     </div>
                   </div>
-                  <div className="p-3">
-                    <div className="truncate text-xs font-bold text-white">{p.title}</div>
-                    <div className="truncate text-[11px] text-[#71717A]">
+                  <div className="p-2.5">
+                    <div className="truncate text-[11px] font-bold text-white sm:text-xs">{p.title}</div>
+                    <div className="truncate text-[10px] text-[#71717A] sm:text-[11px]">
                       {p.subtitle || `${pct}% watched`}
                     </div>
                   </div>

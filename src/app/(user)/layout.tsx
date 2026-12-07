@@ -111,16 +111,17 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
         </div>
       )}
 
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#08090D]/85 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-white/[0.12] bg-[#08090D]/45 shadow-[0_8px_32px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-2xl backdrop-saturate-150 transition-colors">
         <div className="mx-auto flex h-16 max-w-[1560px] items-center gap-3 px-4 md:px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#FF2D55] to-[#B3062A] shadow-lg shadow-[#E50936]/25">
-              <svg viewBox="0 0 24 24" className="h-4 w-4 fill-white">
-                <path d="M8 5.5v13l11-6.5-11-6.5Z" />
-              </svg>
-            </span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/novafilm-logo.jpg"
+              alt="NovaFilm logo"
+              className="h-9 w-9 rounded-xl object-cover shadow-lg shadow-[#E50936]/30 ring-1 ring-white/20"
+            />
             <span className="font-display text-lg font-extrabold tracking-tight text-white">
-              Cine<span className="text-[#E50936]">Dheu</span>
+              Nova<span className="text-[#E50936]">Film</span>
             </span>
           </Link>
 
@@ -132,14 +133,14 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all ${
                     active
                       ? item.gold
-                        ? "bg-[#FBBF24]/15 text-[#FBBF24]"
-                        : "bg-white/10 text-white"
+                        ? "bg-[#FBBF24]/20 text-[#FBBF24] ring-1 ring-[#FBBF24]/35 backdrop-blur-md"
+                        : "bg-white/[0.14] text-white ring-1 ring-white/20 backdrop-blur-md"
                       : item.gold
                         ? "text-[#FBBF24]/85 hover:bg-[#FBBF24]/10 hover:text-[#FBBF24]"
-                        : "text-[#A1A1AA] hover:bg-white/5 hover:text-white"
+                        : "text-[#D4D4D8] hover:bg-white/[0.08] hover:text-white"
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -151,7 +152,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
 
           <div className="ml-auto flex items-center gap-2">
             <form onSubmit={handleSearchSubmit} className="relative hidden sm:block">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717A]" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#A1A1AA]" />
               <input
                 id="header-search-input"
                 type="search"
@@ -159,9 +160,9 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search movies, series…"
                 aria-label="Search the catalogue"
-                className="h-9 w-48 rounded-xl border border-white/10 bg-[#11131A] pl-8 pr-8 text-xs text-white placeholder-[#71717A] transition-all focus:w-64 focus:border-[#E50936] focus:outline-none lg:w-64"
+                className="h-9 w-48 rounded-xl border border-white/15 bg-white/[0.06] pl-8 pr-8 text-xs text-white placeholder-[#A1A1AA] backdrop-blur-md transition-all focus:w-64 focus:border-[#E50936] focus:bg-white/[0.1] focus:outline-none lg:w-64"
               />
-              <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-white/10 px-1 text-[10px] text-[#71717A]">
+              <kbd className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-white/15 px-1 text-[10px] text-[#A1A1AA]">
                 /
               </kbd>
             </form>
@@ -169,7 +170,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
             <Link
               href="/search"
               aria-label="Search"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#11131A] text-[#A1A1AA] hover:text-white sm:hidden"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-[#D4D4D8] backdrop-blur-md transition-colors hover:border-white/30 hover:bg-white/[0.12] hover:text-white sm:hidden"
             >
               <Search className="h-4 w-4" />
             </Link>
@@ -181,7 +182,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
                 else openAuthModal({ mode: "signin", reason: "Sign in to view your notifications." });
               }}
               aria-label="Notifications"
-              className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#11131A] text-[#A1A1AA] hover:border-white/25 hover:text-white"
+              className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-[#D4D4D8] backdrop-blur-md transition-colors hover:border-white/30 hover:bg-white/[0.12] hover:text-white"
             >
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
@@ -194,7 +195,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
             <Link
               href="/watchlist"
               aria-label="Watchlist"
-              className="relative hidden h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-[#11131A] text-[#A1A1AA] hover:border-white/25 hover:text-white md:flex"
+              className="relative hidden h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-[#D4D4D8] backdrop-blur-md transition-colors hover:border-white/30 hover:bg-white/[0.12] hover:text-white md:flex"
             >
               <Bookmark className="h-4 w-4" />
               {watchlist.length > 0 && (
@@ -208,9 +209,9 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
               <button
                 type="button"
                 onClick={() => setMenuOpen((o) => !o)}
-                className="flex h-9 items-center gap-2 rounded-xl border border-white/15 bg-[#11131A] px-2.5 text-xs font-semibold text-white hover:border-white/30"
+                className="flex h-9 items-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-2.5 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:border-white/30 hover:bg-white/[0.12]"
               >
-                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#E50936]/20 text-[#FF2D55]">
+                <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#E50936]/25 text-[#FF2D55]">
                   {user ? displayName.slice(0, 1).toUpperCase() : <UserIcon className="h-3.5 w-3.5" />}
                 </span>
                 <span className="hidden max-w-[110px] truncate sm:inline">{user ? displayName : "Sign in"}</span>
@@ -219,7 +220,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
 
               {menuOpen && (
                 <div
-                  className="absolute right-0 top-11 z-40 w-64 rounded-2xl border border-white/15 bg-[#11131A] p-2 shadow-2xl"
+                  className="absolute right-0 top-11 z-40 w-64 rounded-2xl border border-white/15 bg-[#0A0C14]/85 p-2 shadow-[0_20px_50px_rgba(0,0,0,0.8)] backdrop-blur-2xl"
                   onMouseLeave={() => setMenuOpen(false)}
                 >
                   {user ? (
@@ -344,7 +345,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
           <div className="mx-auto my-8 max-w-md rounded-3xl border border-white/15 bg-[#11131A] p-7 text-center shadow-2xl">
             <h1 className="font-display text-xl font-extrabold text-white">Sign in required</h1>
             <p className="mt-2 text-xs leading-relaxed text-[#A1A1AA]">
-              Guest browsing is currently disabled by the administrator. Sign in or create an account to browse and stream CineDheu.
+              Guest browsing is currently disabled by the administrator. Sign in or create an account to browse and stream NovaFilm.
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-2">
               <Button size="sm" onClick={() => openAuthModal({ mode: "signin" })}>
@@ -363,7 +364,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
       <footer className="hidden border-t border-white/10 bg-[#0B0D13] py-8 md:block">
         <div className="mx-auto flex max-w-[1560px] flex-wrap items-center justify-between gap-4 px-6 text-xs text-[#71717A]">
           <div>
-            <strong className="text-white">CineDheu</strong> — Independent media discovery &amp; streaming platform.
+            <strong className="text-white">NovaFilm</strong> — Independent media discovery &amp; streaming platform.
           </div>
           <div className="flex items-center gap-4">
             <Link href="/browse" className="hover:text-white">Browse</Link>
@@ -379,7 +380,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         <nav
-          className="pointer-events-auto grid w-full max-w-md grid-cols-5 items-center gap-1 rounded-2xl border border-white/15 bg-[#0D0F17]/85 p-1.5 shadow-[0_16px_44px_rgba(0,0,0,0.88)] ring-1 ring-white/5 backdrop-blur-xl"
+          className="pointer-events-auto grid w-full max-w-md grid-cols-5 items-center gap-1 rounded-2xl border border-white/[0.18] bg-[#0A0C14]/50 p-1.5 shadow-[0_14px_40px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl backdrop-saturate-150"
           aria-label="Mobile navigation"
         >
           {[
@@ -399,11 +400,11 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
                 className={`focus-ring flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition-all duration-200 ${
                   active
                     ? isVipLink
-                      ? "bg-[#FBBF24]/15 text-[#FBBF24] ring-1 ring-[#FBBF24]/35"
-                      : "bg-[#E50936]/18 text-[#FF4769] ring-1 ring-[#E50936]/35"
+                      ? "bg-[#FBBF24]/20 text-[#FBBF24] ring-1 ring-[#FBBF24]/45 backdrop-blur-md"
+                      : "bg-[#E50936]/25 text-white ring-1 ring-[#FF2D55]/45 backdrop-blur-md"
                     : isVipLink
-                      ? "text-[#FBBF24]/85 hover:bg-white/5 hover:text-[#FBBF24]"
-                      : "text-[#A1A1AA] hover:bg-white/5 hover:text-white"
+                      ? "text-[#FBBF24]/85 hover:bg-white/[0.08] hover:text-[#FBBF24]"
+                      : "text-[#D4D4D8] hover:bg-white/[0.08] hover:text-white"
                 }`}
               >
                 <Icon className="h-4 w-4" />
