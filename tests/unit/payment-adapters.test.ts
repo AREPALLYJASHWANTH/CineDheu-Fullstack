@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ZapUpiPaymentAdapter,
   applyVerifiedPaymentOutcome,
+  toPublicPaymentProviders,
   verifySslCommerzIpnSignature,
   verifyStripeWebhookSignature
 } from "@/services/vip/payments";
@@ -297,5 +298,36 @@ describe("Payment gateway signature verification & atomic webhook idempotency", 
     });
     expect(okRes.status).toBe("verified");
     expect(db._dump("users").u_inr.membershipType).toBe("VIP");
+  });
+
+  it("strips unconfigured gateways and internal admin instructions from public user provider lists", () => {
+    const publicList = toPublicPaymentProviders([
+      {
+        provider: "zapupi",
+        label: "ZapUPI (INR / UPI)",
+        configured: true,
+        enabled: true,
+        source: "admin_panel",
+        instructions: "Configure your ZapUPI Key in Admin -> VIP -> Gateways."
+      },
+      {
+        provider: "stripe",
+        label: "Stripe (Cards / International & INR)",
+        configured: false,
+        enabled: false,
+        source: "none",
+        instructions: "Set STRIPE_SECRET_KEY in server env."
+      }
+    ]);
+
+    expect(publicList).toEqual([
+      {
+        provider: "zapupi",
+        label: "ZapUPI (INR / UPI)",
+        configured: true
+      }
+    ]);
+    expect(JSON.stringify(publicList)).not.toContain("Admin -> VIP");
+    expect(JSON.stringify(publicList)).not.toContain("STRIPE_SECRET_KEY");
   });
 });

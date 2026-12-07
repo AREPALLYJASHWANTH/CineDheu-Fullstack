@@ -1,5 +1,6 @@
 {
   "firestore": {
+    "database": "ai-studio-android-streamfl-4b50c6b6-ffa4-45e7-9a34-e79b01156684",
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
   },

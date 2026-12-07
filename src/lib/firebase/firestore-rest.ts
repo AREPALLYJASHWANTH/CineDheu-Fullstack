@@ -2,7 +2,8 @@ import { PUBLIC_FIREBASE_CONFIG } from "@/lib/constants";
 
 function firestoreBaseUrl(): string {
   const projectId = PUBLIC_FIREBASE_CONFIG.projectId;
-  return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents`;
+  const dbId = PUBLIC_FIREBASE_CONFIG.databaseId || "(default)";
+  return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/${encodeURIComponent(dbId)}/documents`;
 }
 
 export function decodeFirestoreValue(v: unknown): unknown {
@@ -213,7 +214,8 @@ export async function fsRestQueryEquals(
   limitCount = 50
 ): Promise<Array<{ id: string; data: Record<string, any> }>> {
   const projectId = PUBLIC_FIREBASE_CONFIG.projectId;
-  const runUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents:runQuery`;
+  const dbId = PUBLIC_FIREBASE_CONFIG.databaseId || "(default)";
+  const runUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/${encodeURIComponent(dbId)}/documents:runQuery`;
   const res = await fetch(runUrl, {
     method: "POST",
     headers: {

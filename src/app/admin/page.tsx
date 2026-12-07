@@ -118,7 +118,7 @@ export default function AdminDashboardPage() {
         <div className="flex items-start gap-2.5 rounded-2xl border border-[#F59E0B]/35 bg-[#F59E0B]/10 p-4 text-xs text-[#FCD34D]">
           <AlertTriangle className="mt-0.5 h-4 w-4 flex-none" />
           <div>
-            <strong>Server Firebase Admin SDK credentials are not configured:</strong> Live Firestore metrics, user mutations, and VIP administration are currently <strong>BLOCKED</strong> until <code>FIREBASE_ADMIN_*</code> or <code>GOOGLE_APPLICATION_CREDENTIALS</code> is set.
+            <strong>Server Firebase Admin SDK credentials are not configured:</strong> Live Firestore metrics, user mutations, and VIP administration are currently <strong>BLOCKED</strong> until <code>FIREBASE_SERVICE_ACCOUNT_JSON</code>, <code>FIREBASE_ADMIN_*</code>, or <code>GOOGLE_APPLICATION_CREDENTIALS</code> is set.
           </div>
         </div>
       )}

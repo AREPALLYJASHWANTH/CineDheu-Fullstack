@@ -13,7 +13,6 @@ interface ProviderInfo {
   provider: PaymentProvider;
   label?: string;
   configured: boolean;
-  instructions: string;
 }
 
 function formatPrice(price: number, currency: string) {
@@ -44,6 +43,7 @@ function VipInner() {
   const { user, authFetch, openAuthModal, refreshSessionAndVip } = useAuth();
   const [plans, setPlans] = useState<VipPlan[]>([]);
   const [providers, setProviders] = useState<ProviderInfo[]>([]);
+  const [providersLoaded, setProvidersLoaded] = useState(false);
   const [statusData, setStatusData] = useState<VipStatusPayload | null>(null);
   const [selectedProvider, setSelectedProvider] = useState<PaymentProvider>("zapupi");
   const [renewalMode, setRenewalMode] = useState<"extend_from_current" | "start_from_now">("extend_from_current");
@@ -58,18 +58,32 @@ function VipInner() {
       if (plansRes.ok) {
         const pj = await plansRes.json();
         setPlans(pj.plans || []);
-        setProviders(pj.providers || []);
+        const nextProviders = (pj.providers || []).filter((p: ProviderInfo) => p.configured);
+        setProviders(nextProviders);
+        if (nextProviders.length > 0) {
+          setSelectedProvider((prev) =>
+            nextProviders.some((p: ProviderInfo) => p.provider === prev) ? prev : nextProviders[0].provider
+          );
+        }
       }
       if (user) {
         const stRes = await authFetch("/api/user/vip/status", { cache: "no-store" });
         if (stRes.ok) {
           const sj = (await stRes.json()) as VipStatusPayload;
           setStatusData(sj);
-          if (sj.providers?.length) setProviders(sj.providers);
+          const nextProviders = (sj.providers || []).filter((p) => p.configured);
+          if (nextProviders.length > 0) {
+            setProviders(nextProviders);
+            setSelectedProvider((prev) =>
+              nextProviders.some((p) => p.provider === prev) ? prev : nextProviders[0].provider
+            );
+          }
         }
       }
     } catch {
       // ignore
+    } finally {
+      setProvidersLoaded(true);
     }
   };
 
@@ -182,7 +196,7 @@ function VipInner() {
 
   const active = statusData?.activeMembership;
   const isVip = Boolean(statusData?.isVip);
-  const selectedProviderInfo = providers.find((p) => p.provider === selectedProvider);
+  const readyProviders = providers.filter((p) => p.configured);
 
   return (
     <div className="space-y-8">
@@ -278,52 +292,35 @@ function VipInner() {
           )}
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {(providers.length
-            ? providers
-            : [
-                {
-                  provider: "zapupi" as PaymentProvider,
-                  label: "ZapUPI (INR / UPI)",
-                  configured: false,
-                  instructions: "Configure ZapUPI API Key in Admin -> VIP -> Gateways."
-                },
-                {
-                  provider: "stripe" as PaymentProvider,
-                  label: "Stripe (INR / Cards)",
-                  configured: false,
-                  instructions: "Set Stripe credentials in server env or Admin -> VIP -> Gateways."
-                }
-              ]
-          ).map((info) => {
-            const p = info.provider;
-            const activeBtn = selectedProvider === p;
-            return (
-              <button
-                key={p}
-                type="button"
-                onClick={() => setSelectedProvider(p)}
-                className={`flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold ${
-                  activeBtn
-                    ? "border-[#FBBF24] bg-[#FBBF24]/15 text-white"
-                    : "border-white/10 bg-[#181B25] text-[#A1A1AA]"
-                }`}
-              >
-                <span>{info.label || p.toUpperCase()}</span>
-                <Badge tone={info.configured ? "green" : "orange"}>
-                  {info.configured ? "Ready" : "API Key Needed"}
-                </Badge>
-              </button>
-            );
-          })}
-        </div>
-
-        {selectedProviderInfo && !selectedProviderInfo.configured && (
-          <div className="flex items-start gap-2 rounded-xl border border-[#F59E0B]/30 bg-[#F59E0B]/10 p-3 text-xs text-[#FCD34D]">
-            <AlertCircle className="mt-0.5 h-4 w-4 flex-none" />
+        {!providersLoaded ? (
+          <div className="text-xs text-[#71717A]">Checking available payment methods…</div>
+        ) : readyProviders.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {readyProviders.map((info) => {
+              const p = info.provider;
+              const activeBtn = selectedProvider === p;
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => setSelectedProvider(p)}
+                  className={`flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold ${
+                    activeBtn
+                      ? "border-[#FBBF24] bg-[#FBBF24]/15 text-white"
+                      : "border-white/10 bg-[#181B25] text-[#A1A1AA]"
+                  }`}
+                >
+                  <span>{info.label || p.toUpperCase()}</span>
+                  <Badge tone="green">Ready</Badge>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex items-start gap-2 rounded-xl border border-white/10 bg-[#181B25] p-3 text-xs text-[#A1A1AA]">
+            <AlertCircle className="mt-0.5 h-4 w-4 flex-none text-[#FBBF24]" />
             <div>
-              <strong>Live {selectedProvider.toUpperCase()} checkout is currently BLOCKED:</strong>{" "}
-              {selectedProviderInfo.instructions} (Admins can still manually grant VIP in Admin → VIP Members.)
+              Online payment checkout is currently unavailable. You can still activate VIP immediately by entering a VIP Redeem Code below.
             </div>
           </div>
         )}

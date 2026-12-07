@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import { DEFAULT_VIP_PLANS } from "@/services/vip/entitlements";
-import { getConfiguredPaymentProviders } from "@/services/vip/payments";
+import { getConfiguredPaymentProviders, toPublicPaymentProviders } from "@/services/vip/payments";
 import { toIsoStringSafe } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   const db = isFirebaseAdminConfigured() ? getAdminDb() : null;
-  const providers = await getConfiguredPaymentProviders(db);
+  const providers = toPublicPaymentProviders(await getConfiguredPaymentProviders(db));
 
   if (!db) {
     return NextResponse.json({

@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { getFirebaseAdminStatus } from "@/lib/firebase/admin";
-import { getConfiguredPaymentProviders } from "@/services/vip/payments";
+import { getAdminDb, getFirebaseAdminStatus, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
+import { getConfiguredPaymentProviders, toPublicPaymentProviders } from "@/services/vip/payments";
 import { APP_VERSION } from "@/lib/constants";
 
 export async function GET() {
   const adminStatus = getFirebaseAdminStatus();
-  const paymentProviders = getConfiguredPaymentProviders();
+  const db = isFirebaseAdminConfigured() ? getAdminDb() : null;
+  const paymentProviders = toPublicPaymentProviders(await getConfiguredPaymentProviders(db));
   return NextResponse.json(
     {
       ok: true,

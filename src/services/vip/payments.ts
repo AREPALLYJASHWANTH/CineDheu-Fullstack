@@ -885,7 +885,7 @@ export function getPaymentAdapter(
   if (provider === "zapupi") {
     return secrets
       ? new ZapUpiPaymentAdapter({
-          apiKey: secrets.zapupi.apiKey,
+          apiKey: secrets.zapupi.enabled ? secrets.zapupi.apiKey : "",
           webhookSecret: secrets.zapupi.webhookSecret
         })
       : new ZapUpiPaymentAdapter();
@@ -893,7 +893,7 @@ export function getPaymentAdapter(
   if (provider === "stripe") {
     return secrets
       ? new StripePaymentAdapter({
-          secretKey: secrets.stripe.secretKey,
+          secretKey: secrets.stripe.enabled ? secrets.stripe.secretKey : "",
           webhookSecret: secrets.stripe.webhookSecret
         })
       : new StripePaymentAdapter();
@@ -911,15 +911,39 @@ export async function resolvePaymentAdapter(
   return getPaymentAdapter(provider, secrets);
 }
 
-export async function getConfiguredPaymentProviders(db?: Firestore | null): Promise<
-  Array<{
-    provider: PaymentProvider;
-    label: string;
-    configured: boolean;
-    source?: "env" | "admin_panel" | "none";
-    instructions: string;
-  }>
-> {
+export interface ConfiguredPaymentProviderInfo {
+  provider: PaymentProvider;
+  label: string;
+  configured: boolean;
+  enabled: boolean;
+  source?: "env" | "admin_panel" | "none";
+  instructions: string;
+}
+
+export interface PublicPaymentProviderInfo {
+  provider: PaymentProvider;
+  label: string;
+  configured: boolean;
+}
+
+/**
+ * Strips internal admin setup instructions and unconfigured gateways for public user-facing responses.
+ */
+export function toPublicPaymentProviders(
+  providers: ConfiguredPaymentProviderInfo[]
+): PublicPaymentProviderInfo[] {
+  return providers
+    .filter((p) => p.configured && p.enabled)
+    .map((p) => ({
+      provider: p.provider,
+      label: p.label,
+      configured: true
+    }));
+}
+
+export async function getConfiguredPaymentProviders(
+  db?: Firestore | null
+): Promise<ConfiguredPaymentProviderInfo[]> {
   const secrets = await loadServerGatewaySecrets(db);
   const zap = new ZapUpiPaymentAdapter({
     apiKey: secrets.zapupi.apiKey,
@@ -932,18 +956,20 @@ export async function getConfiguredPaymentProviders(db?: Firestore | null): Prom
   const ssl = new SslCommerzPaymentAdapter();
   const bkash = new BkashPaymentAdapter();
 
-  const items = [
+  const items: ConfiguredPaymentProviderInfo[] = [
     {
       provider: zap.provider,
       label: "ZapUPI (INR / UPI)",
-      configured: zap.isConfigured(),
+      configured: zap.isConfigured() && secrets.zapupi.enabled,
+      enabled: secrets.zapupi.enabled,
       source: secrets.zapupi.source,
       instructions: zap.configurationInstructions()
     },
     {
       provider: stripe.provider,
       label: "Stripe (Cards / International & INR)",
-      configured: stripe.isConfigured(),
+      configured: stripe.isConfigured() && secrets.stripe.enabled,
+      enabled: secrets.stripe.enabled,
       source: secrets.stripe.source,
       instructions: stripe.configurationInstructions()
     }
@@ -955,6 +981,7 @@ export async function getConfiguredPaymentProviders(db?: Firestore | null): Prom
       provider: ssl.provider,
       label: "SSLCommerz",
       configured: true,
+      enabled: true,
       source: "env",
       instructions: ssl.configurationInstructions()
     });
@@ -964,6 +991,7 @@ export async function getConfiguredPaymentProviders(db?: Firestore | null): Prom
       provider: bkash.provider,
       label: "bKash",
       configured: true,
+      enabled: true,
       source: "env",
       instructions: bkash.configurationInstructions()
     });

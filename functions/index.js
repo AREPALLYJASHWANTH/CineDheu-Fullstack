@@ -19,10 +19,11 @@ const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
 const { z } = require("zod");
 
-initializeApp();
-const auth = getAuth();
-const db = getFirestore();
-const messaging = getMessaging();
+const app = initializeApp();
+const auth = getAuth(app);
+const DATABASE_ID = process.env.FIREBASE_DATABASE_ID || "ai-studio-android-streamfl-4b50c6b6-ffa4-45e7-9a34-e79b01156684";
+const db = DATABASE_ID && DATABASE_ID !== "(default)" ? getFirestore(app, DATABASE_ID) : getFirestore(app);
+const messaging = getMessaging(app);
 
 const REGION = "us-central1";
 const DAY_MS = 86_400_000;
@@ -296,7 +297,7 @@ exports.appStatus = onRequest({ region: REGION, cors: true }, async (_req, res) 
    4. Review Community Verdict Aggregation
    ------------------------------------------------------------------ */
 exports.aggregateReviewVerdict = onDocumentWritten(
-  { document: "reviews/{reviewId}", region: REGION },
+  { document: "reviews/{reviewId}", database: DATABASE_ID, region: REGION },
   async (event) => {
     const before = event.data?.before?.data();
     const after = event.data?.after?.data();

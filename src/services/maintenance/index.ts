@@ -188,7 +188,8 @@ export async function getPublicAppConfig(forceRefresh = false): Promise<PublicAp
   } else {
     try {
       const projectId = PUBLIC_FIREBASE_CONFIG.projectId;
-      const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/appConfig/public`;
+      const dbId = PUBLIC_FIREBASE_CONFIG.databaseId || "(default)";
+      const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/${encodeURIComponent(dbId)}/documents/appConfig/public`;
       const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(3500) });
       if (res.ok) {
         const json = (await res.json()) as { fields?: Record<string, unknown> };

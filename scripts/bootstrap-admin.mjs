@@ -19,17 +19,50 @@ if (!target) {
   process.exit(1);
 }
 
+function parseServiceAccount(rawValue) {
+  const raw = rawValue?.trim();
+  if (!raw) return null;
+  for (const text of [raw, Buffer.from(raw, "base64").toString("utf8").trim()]) {
+    if (!text.startsWith("{")) continue;
+    try {
+      const obj = JSON.parse(text);
+      if (obj?.client_email && obj?.private_key) {
+        return {
+          projectId: obj.project_id,
+          clientEmail: obj.client_email,
+          privateKey: String(obj.private_key).replace(/\\n/g, "\n")
+        };
+      }
+    } catch {
+      // try next format
+    }
+  }
+  return null;
+}
+
+const parsedServiceAccount = parseServiceAccount(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
+
 if (
+  !parsedServiceAccount &&
   !process.env.GOOGLE_APPLICATION_CREDENTIALS &&
   !(process.env.FIREBASE_ADMIN_PROJECT_ID && process.env.FIREBASE_ADMIN_CLIENT_EMAIL && process.env.FIREBASE_ADMIN_PRIVATE_KEY) &&
   !process.env.FIREBASE_AUTH_EMULATOR_HOST
 ) {
-  console.error("Set GOOGLE_APPLICATION_CREDENTIALS or FIREBASE_ADMIN_* environment variables.");
+  console.error("Set FIREBASE_SERVICE_ACCOUNT_JSON, GOOGLE_APPLICATION_CREDENTIALS, or FIREBASE_ADMIN_* environment variables.");
   process.exit(1);
 }
 
-if (process.env.FIREBASE_ADMIN_CLIENT_EMAIL && process.env.FIREBASE_ADMIN_PRIVATE_KEY) {
-  initializeApp({
+let adminApp;
+if (parsedServiceAccount) {
+  adminApp = initializeApp({
+    credential: cert({
+      projectId: process.env.FIREBASE_ADMIN_PROJECT_ID || parsedServiceAccount.projectId,
+      clientEmail: parsedServiceAccount.clientEmail,
+      privateKey: parsedServiceAccount.privateKey
+    })
+  });
+} else if (process.env.FIREBASE_ADMIN_CLIENT_EMAIL && process.env.FIREBASE_ADMIN_PRIVATE_KEY) {
+  adminApp = initializeApp({
     credential: cert({
       projectId: process.env.FIREBASE_ADMIN_PROJECT_ID,
       clientEmail: process.env.FIREBASE_ADMIN_CLIENT_EMAIL,
@@ -37,13 +70,18 @@ if (process.env.FIREBASE_ADMIN_CLIENT_EMAIL && process.env.FIREBASE_ADMIN_PRIVAT
     })
   });
 } else if (process.env.FIREBASE_AUTH_EMULATOR_HOST) {
-  initializeApp({ projectId: process.env.FIREBASE_ADMIN_PROJECT_ID || "gen-lang-client-0032748716" });
+  adminApp = initializeApp({ projectId: process.env.FIREBASE_ADMIN_PROJECT_ID || "gen-lang-client-0032748716" });
 } else {
-  initializeApp({ credential: applicationDefault() });
+  adminApp = initializeApp({ credential: applicationDefault() });
 }
 
-const auth = getAuth();
-const db = getFirestore();
+const DEFAULT_DATABASE_ID = "ai-studio-android-streamfl-4b50c6b6-ffa4-45e7-9a34-e79b01156684";
+const databaseId = process.env.FIREBASE_AUTH_EMULATOR_HOST || process.env.FIRESTORE_EMULATOR_HOST
+  ? "(default)"
+  : process.env.FIREBASE_DATABASE_ID || process.env.NEXT_PUBLIC_FIREBASE_DATABASE_ID || DEFAULT_DATABASE_ID;
+
+const auth = getAuth(adminApp);
+const db = databaseId && databaseId !== "(default)" ? getFirestore(adminApp, databaseId) : getFirestore(adminApp);
 
 async function main() {
   const user = target.includes("@") ? await auth.getUserByEmail(target) : await auth.getUser(target);

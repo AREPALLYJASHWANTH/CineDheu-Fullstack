@@ -24,7 +24,7 @@ cp .env.example .env.local
 - `NEXT_PUBLIC_FIREBASE_*`: Firebase Web SDK config + Web Push `NEXT_PUBLIC_FIREBASE_VAPID_KEY` + optional `NEXT_PUBLIC_FIREBASE_APP_CHECK_SITE_KEY`.
 
 ### Server-Only Secrets (NEVER prefix with `NEXT_PUBLIC_*`)
-- **Firebase Admin SDK**: `FIREBASE_ADMIN_PROJECT_ID`, `FIREBASE_ADMIN_CLIENT_EMAIL`, `FIREBASE_ADMIN_PRIVATE_KEY`
+- **Firebase Admin SDK**: `FIREBASE_SERVICE_ACCOUNT_JSON` (recommended single raw or base64 JSON env var) OR `FIREBASE_ADMIN_PROJECT_ID`, `FIREBASE_ADMIN_CLIENT_EMAIL`, `FIREBASE_ADMIN_PRIVATE_KEY` (and optional `FIREBASE_DATABASE_ID` / `NEXT_PUBLIC_FIREBASE_DATABASE_ID` for named Firestore databases)
 - **TMDb Metadata Proxy**: `TMDB_API_KEY` (server-side proxy only at `GET /api/tmdb`)
 - **GitHub API Rate-Limit Token (optional)**: `GITHUB_TOKEN`
 - **Session / Cron / Gateway Secrets**: `SESSION_COOKIE_SECRET`, `CRON_SECRET`, `UPSTREAM_GATEWAY_SECRET`

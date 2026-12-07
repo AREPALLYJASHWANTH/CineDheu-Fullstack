@@ -88,9 +88,8 @@ export async function POST(request: NextRequest) {
         provider,
         error: {
           code: "PAYMENT_PROVIDER_NOT_CONFIGURED",
-          message: adapter
-            ? `Payment provider '${provider}' is not configured. ${adapter.configurationInstructions()}`
-            : `Provider '${provider}' requires manual verification by an administrator.`
+          message:
+            "This payment method is currently unavailable. Please choose another payment method or redeem a VIP code."
         }
       },
       { status: 503 }

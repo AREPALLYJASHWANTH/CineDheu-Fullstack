@@ -26,7 +26,11 @@ export function getFirebaseClientAuth(): Auth {
 
 export function getFirebaseClientDb(): Firestore {
   if (dbInstance) return dbInstance;
-  dbInstance = getFirestore(getFirebaseClientApp());
+  const dbId = PUBLIC_FIREBASE_CONFIG.databaseId;
+  dbInstance =
+    dbId && dbId !== "(default)"
+      ? getFirestore(getFirebaseClientApp(), dbId)
+      : getFirestore(getFirebaseClientApp());
   return dbInstance;
 }
 

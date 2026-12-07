@@ -31,10 +31,17 @@ export const DEFAULT_ALLOWED_DOWNLOAD_HOSTS = [
  * gen-lang-client-0032748716 deployment). Never put Admin SDK, TMDb, GitHub,
  * AI, or payment secrets here.
  */
+export const DEFAULT_FIRESTORE_DATABASE_ID =
+  "ai-studio-android-streamfl-4b50c6b6-ffa4-45e7-9a34-e79b01156684";
+
 export const PUBLIC_FIREBASE_CONFIG = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY || "AIzaSyAZylmkGiL8U0NB_8_qUHLvDodSRi_zEDo",
   authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN || "gen-lang-client-0032748716.firebaseapp.com",
   projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "gen-lang-client-0032748716",
+  databaseId:
+    process.env.NEXT_PUBLIC_FIREBASE_DATABASE_ID ||
+    process.env.FIREBASE_DATABASE_ID ||
+    DEFAULT_FIRESTORE_DATABASE_ID,
   storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || "gen-lang-client-0032748716.firebasestorage.app",
   messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID || "260244591514",
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID || "1:260244591514:web:2a59b0eaa89b973840a023"
