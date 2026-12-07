@@ -146,7 +146,7 @@ export default function AccountPage() {
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder={name}
                 aria-label="Display name"
-                className="h-10 flex-1 rounded-xl border border-white/10 bg-[#181B25] px-3.5 text-sm text-white focus:border-[#E50936] focus:outline-none"
+                className="h-10 min-w-0 flex-1 rounded-xl border border-white/10 bg-[#181B25] px-3.5 text-sm text-white focus:border-[#E50936] focus:outline-none"
               />
               <Button type="submit" disabled={savingName}>
                 <Check className="h-4 w-4" /> Save Name

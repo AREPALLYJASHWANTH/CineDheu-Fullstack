@@ -84,11 +84,10 @@ function SearchInner() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="mx-auto max-w-2xl text-center">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-[#E50936]">Search</span>
-        <h1 className="mt-1 font-display text-2xl font-extrabold text-white md:text-3xl">
-          Find movies, series, natok &amp; anime
+    <div className="space-y-5">
+      <div className="mx-auto max-w-2xl">
+        <h1 className="text-center font-display text-lg font-extrabold text-white sm:text-2xl">
+          Search movies, series, natok &amp; anime
         </h1>
 
         <form
@@ -98,15 +97,15 @@ function SearchInner() {
             setDebouncedQuery(q);
             router.replace(q ? `/search?q=${encodeURIComponent(q)}` : "/search");
           }}
-          className="mt-4 flex items-center gap-2 rounded-2xl border border-white/15 bg-[#11131A] p-2 shadow-xl"
+          className="mt-3 flex w-full items-center gap-1.5 overflow-hidden rounded-2xl border border-white/15 bg-[#11131A] p-1.5 shadow-xl focus-within:border-[#E50936]/60"
         >
-          <Search className="ml-2 h-4 w-4 text-[#71717A]" />
+          <Search className="ml-2 h-4 w-4 flex-none text-[#71717A]" />
           <input
             type="search"
             value={queryText}
             onChange={(e) => setQueryText(e.target.value)}
             placeholder="Try “Panchayat”, “Bangla Natok”, “Anime”…"
-            className="h-9 flex-1 bg-transparent text-sm text-white placeholder-[#71717A] focus:outline-none"
+            className="h-9 min-w-0 flex-1 bg-transparent text-sm text-white placeholder-[#71717A] focus:outline-none"
           />
           {queryText && (
             <button
@@ -117,7 +116,7 @@ function SearchInner() {
                 router.replace("/search");
               }}
               aria-label="Clear search"
-              className="rounded-lg p-1.5 text-[#A1A1AA] hover:text-white"
+              className="flex-none rounded-lg p-1.5 text-[#A1A1AA] hover:text-white"
             >
               <X className="h-4 w-4" />
             </button>
@@ -127,12 +126,12 @@ function SearchInner() {
               type="button"
               onClick={startVoiceSearch}
               aria-label="Voice search"
-              className={`rounded-lg p-2 ${listening ? "bg-[#E50936] text-white" : "text-[#A1A1AA] hover:text-white"}`}
+              className={`flex-none rounded-lg p-2 ${listening ? "bg-[#E50936] text-white" : "text-[#A1A1AA] hover:text-white"}`}
             >
               <Mic className="h-4 w-4" />
             </button>
           )}
-          <Button type="submit" size="sm">
+          <Button type="submit" size="sm" className="flex-none">
             Search
           </Button>
         </form>

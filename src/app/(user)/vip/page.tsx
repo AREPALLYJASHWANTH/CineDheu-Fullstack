@@ -199,7 +199,7 @@ function VipInner() {
   const readyProviders = providers.filter((p) => p.configured);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 md:space-y-8">
       {verifying && (
         <div className="rounded-2xl border border-[#FBBF24]/40 bg-[#FBBF24]/15 p-4 text-xs text-[#FBBF24]">
           Verifying payment status securely with payment provider…
@@ -207,9 +207,9 @@ function VipInner() {
       )}
 
       {/* Dark-and-Gold VIP Membership Card */}
-      <section className="vip-gold-card rounded-3xl p-6 md:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-2">
+      <section className="vip-gold-card overflow-hidden rounded-3xl p-5 sm:p-6 md:p-8">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FBBF24]/20 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#FBBF24]">
                 <Crown className="h-3.5 w-3.5" /> CineDheu VIP Membership
@@ -221,7 +221,7 @@ function VipInner() {
                 </Badge>
               )}
             </div>
-            <h1 className="font-display text-2xl font-extrabold text-white md:text-3xl">
+            <h1 className="font-display text-xl font-extrabold text-white sm:text-2xl md:text-3xl [overflow-wrap:anywhere]">
               {user ? user.displayName || user.email : "Elevate Your CineDheu Experience"}
             </h1>
             <p className="max-w-xl text-xs text-[#D4D4D8] md:text-sm">
@@ -229,7 +229,7 @@ function VipInner() {
             </p>
           </div>
 
-          <div className="rounded-2xl border border-[#FBBF24]/30 bg-black/45 p-4 min-w-[230px]">
+          <div className="w-full rounded-2xl border border-[#FBBF24]/30 bg-black/45 p-4 sm:w-auto sm:min-w-[230px]">
             <div className="text-[10px] font-bold uppercase tracking-wider text-[#FBBF24]">
               {isVip ? "Active Plan" : "Current Status"}
             </div>
@@ -328,7 +328,7 @@ function VipInner() {
 
       {/* Plans Grid */}
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-xl font-extrabold text-white">Choose a VIP Plan</h2>
           <Link href="/browse?vip=1" className="inline-flex items-center gap-1 text-xs font-semibold text-[#FBBF24] hover:underline">
             <Sparkles className="h-3.5 w-3.5" /> Browse VIP-Only Catalogue

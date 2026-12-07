@@ -1,10 +1,11 @@
 "use client";
 
 import React, { Suspense, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { Crown, Film, Tv } from "lucide-react";
-import type { CatalogueItem } from "@/lib/schemas/catalogue";
+import { ChevronDown, Crown, Film, SlidersHorizontal, Tv } from "lucide-react";
+import type { CatalogueItem, HomeResponse } from "@/lib/schemas/catalogue";
 import { dedupeByLink } from "@/lib/schemas/catalogue";
 import { fetchDetailsWithFallback, fetchHomeWithFallback } from "@/lib/client/catalogue-fetch";
 import { isSeriesType, qualityRank } from "@/lib/utils";
@@ -23,8 +24,14 @@ function BrowseInner() {
     vipOnlyFilter ? "vip" : "all"
   );
   const [sortBy, setSortBy] = useState<"default" | "title" | "rating" | "quality">("default");
+  const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 24;
+
+  const { data: homeMeta } = useQuery<HomeResponse & { stale?: boolean }>({
+    queryKey: ["catalogue-home"],
+    queryFn: () => fetchHomeWithFallback(null)
+  });
 
   const { data, isLoading, error, refetch } = useQuery<{ title: string; subtitle: string; items: CatalogueItem[] }>({
     queryKey: ["browse", ott, sectionId, url, titleParam],
@@ -100,14 +107,38 @@ function BrowseInner() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-[#E50936]">Catalogue</span>
-          <h1 className="font-display text-2xl font-extrabold text-white md:text-3xl">{data?.title}</h1>
-          <p className="mt-1 text-xs text-[#A1A1AA]">{data?.subtitle}</p>
+    <div className="space-y-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="truncate font-display text-xl font-extrabold text-white md:text-2xl">
+              {data?.title}
+            </h1>
+            <span className="flex-none rounded-md bg-white/10 px-1.5 py-0.5 text-[11px] font-semibold text-[#A1A1AA]">
+              {filtered.length}
+            </span>
+          </div>
+          {(ott || url || sectionId) && data?.subtitle && (
+            <p className="mt-0.5 line-clamp-1 text-xs text-[#71717A]">{data.subtitle}</p>
+          )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-none items-center gap-1.5">
+          {(homeMeta?.genres?.length || homeMeta?.languages?.length) ? (
+            <button
+              type="button"
+              onClick={() => setShowFilters((v) => !v)}
+              aria-expanded={showFilters}
+              className={`focus-ring inline-flex h-8 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition-colors ${
+                showFilters
+                  ? "border-[#E50936]/60 bg-[#E50936]/15 text-white"
+                  : "border-white/10 bg-[#11131A] text-[#E4E4E7] hover:border-white/25"
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>Genres</span>
+              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showFilters ? "rotate-180" : ""}`} />
+            </button>
+          ) : null}
           <select
             aria-label="Sort titles"
             value={sortBy}
@@ -115,17 +146,66 @@ function BrowseInner() {
               setSortBy(e.target.value as typeof sortBy);
               setPage(1);
             }}
-            className="h-9 rounded-xl border border-white/10 bg-[#11131A] px-3 text-xs font-semibold text-white"
+            className="h-8 rounded-xl border border-white/10 bg-[#11131A] px-2.5 text-xs font-semibold text-white"
           >
-            <option value="default">API order</option>
-            <option value="title">Title A–Z</option>
-            <option value="rating">Highest rated</option>
-            <option value="quality">Best quality</option>
+            <option value="default">Default</option>
+            <option value="title">A–Z</option>
+            <option value="rating">Top Rated</option>
+            <option value="quality">Quality</option>
           </select>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      {showFilters && (homeMeta?.genres?.length || homeMeta?.languages?.length) ? (
+        <div className="space-y-3 rounded-2xl border border-white/10 bg-[#11131A] p-3.5">
+          {homeMeta?.genres && homeMeta.genres.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#71717A]">Genres</div>
+              <div className="flex flex-wrap gap-1.5">
+                {homeMeta.genres.map((g) => (
+                  <Link
+                    key={g.url}
+                    href={`/browse?url=${encodeURIComponent(g.url)}&title=${encodeURIComponent(g.name)}`}
+                    onClick={() => setPage(1)}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      url === g.url
+                        ? "border-[#E50936] bg-[#E50936] text-white"
+                        : "border-white/10 bg-[#181B25] text-[#D4D4D8] hover:border-white/30 hover:text-white"
+                    }`}
+                  >
+                    {g.accessLevel === "vip_only" && <Crown className="h-3 w-3 text-[#FBBF24]" />}
+                    <span>{g.name}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+          {homeMeta?.languages && homeMeta.languages.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#71717A]">Languages</div>
+              <div className="flex flex-wrap gap-1.5">
+                {homeMeta.languages.map((l) => (
+                  <Link
+                    key={l.url}
+                    href={`/browse?url=${encodeURIComponent(l.url)}&title=${encodeURIComponent(l.name)}`}
+                    onClick={() => setPage(1)}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                      url === l.url
+                        ? "border-[#E50936] bg-[#E50936] text-white"
+                        : "border-white/10 bg-[#0D0F17] text-[#A1A1AA] hover:border-white/30 hover:text-white"
+                    }`}
+                  >
+                    {l.accessLevel === "vip_only" && <Crown className="h-3 w-3 text-[#FBBF24]" />}
+                    <span>{l.name}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
         {[
           { key: "all", label: "All" },
           { key: "movie", label: "Movies", icon: Film },
@@ -143,18 +223,17 @@ function BrowseInner() {
                 setTypeFilter(f.key as typeof typeFilter);
                 setPage(1);
               }}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+              className={`inline-flex flex-none items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
                 active
                   ? "border-[#E50936] bg-[#E50936] text-white"
                   : "border-white/10 bg-[#11131A] text-[#A1A1AA] hover:text-white"
               }`}
             >
-              {Icon && <Icon className="h-3.5 w-3.5" />}
+              {Icon && <Icon className="h-3 w-3" />}
               {f.label}
             </button>
           );
         })}
-        <span className="ml-auto text-xs text-[#71717A]">{filtered.length} titles</span>
       </div>
 
       {visible.length === 0 ? (

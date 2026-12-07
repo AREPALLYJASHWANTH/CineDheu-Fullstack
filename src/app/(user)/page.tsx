@@ -305,39 +305,6 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* Genres & Languages */}
-      {(data?.genres?.length || data?.languages?.length) && (
-        <section className="space-y-3">
-          <h2 className="font-display text-base font-bold text-white">Explore Genres &amp; Languages</h2>
-          <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-            {data?.genres?.map((g) => (
-              <Link
-                key={g.url}
-                href={`/browse?url=${encodeURIComponent(g.url)}&title=${encodeURIComponent(g.name)}`}
-                className="inline-flex flex-none items-center gap-1.5 rounded-full border border-white/10 bg-[#11131A] px-3.5 py-1.5 text-xs font-semibold text-[#E4E4E7] hover:border-[#E50936]/50 hover:text-white"
-              >
-                {g.accessLevel === "vip_only" && <Crown className="h-3 w-3 text-[#FBBF24]" />}
-                <span>{g.name}</span>
-              </Link>
-            ))}
-          </div>
-          {data?.languages && data.languages.length > 0 && (
-            <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-              {data.languages.map((l) => (
-                <Link
-                  key={l.url}
-                  href={`/browse?url=${encodeURIComponent(l.url)}&title=${encodeURIComponent(l.name)}`}
-                  className="inline-flex flex-none items-center gap-1.5 rounded-full border border-white/10 bg-[#181B25] px-3 py-1 text-[11px] font-medium text-[#A1A1AA] hover:border-white/30 hover:text-white"
-                >
-                  {l.accessLevel === "vip_only" && <Crown className="h-3 w-3 text-[#FBBF24]" />}
-                  <span>{l.name}</span>
-                </Link>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-
       {/* OTT Platforms Slider */}
       {data?.ottPlatforms && data.ottPlatforms.length > 0 && (
         <HorizontalSliderRail

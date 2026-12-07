@@ -336,7 +336,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
         </div>
       </header>
 
-      <main id="main-content" className="mx-auto w-full max-w-[1560px] flex-1 px-4 pb-28 pt-5 md:px-6 md:pb-12">
+      <main id="main-content" className="mx-auto w-full min-w-0 max-w-[1560px] flex-1 overflow-x-hidden px-4 pb-28 pt-5 md:px-6 md:pb-12">
         {children}
       </main>
 
