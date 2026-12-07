@@ -17,7 +17,16 @@ export async function GET(request: NextRequest) {
   const authRes = await requireAdmin(request);
   if (authRes.error) return authRes.error;
 
-  const releases = await fetchGithubReleases();
+  let releases = [] as Awaited<ReturnType<typeof fetchGithubReleases>>;
+  try {
+    releases = await fetchGithubReleases();
+  } catch (err) {
+    return jsonError(
+      "GITHUB_RELEASES_ERROR",
+      err instanceof Error ? err.message : "Failed to fetch GitHub releases.",
+      502
+    );
+  }
   let publishedChannels: Record<string, unknown> = {};
   let storedReleases: Array<Record<string, unknown>> = [];
 
@@ -58,7 +67,16 @@ export async function POST(request: NextRequest) {
     return jsonError("VALIDATION_ERROR", "Invalid release action payload.", 422);
   }
 
-  const releases = await fetchGithubReleases();
+  let releases = [] as Awaited<ReturnType<typeof fetchGithubReleases>>;
+  try {
+    releases = await fetchGithubReleases();
+  } catch (err) {
+    return jsonError(
+      "GITHUB_RELEASES_ERROR",
+      err instanceof Error ? err.message : "Failed to fetch GitHub releases.",
+      502
+    );
+  }
   const target = releases.find((r) => r.tagName === parsed.data.tagName);
   if (!target) {
     return jsonError("NOT_FOUND", `Release ${parsed.data.tagName} was not found on GitHub.`, 404);

@@ -43,10 +43,15 @@ export function MaintenanceScreen({
       return;
     }
     setChecking(true);
-    await refreshSessionAndVip();
-    setChecking(false);
-    if (appConfig?.maintenanceMode) {
-      toast.info("Maintenance mode is still active. Please check back shortly.");
+    try {
+      await refreshSessionAndVip();
+      const statusRes = await fetch("/api/app/status", { cache: "no-store" });
+      const statusJson = await statusRes.json().catch(() => null);
+      if (statusJson?.maintenanceMode ?? appConfig?.maintenanceMode) {
+        toast.info("Maintenance mode is still active. Please check back shortly.");
+      }
+    } finally {
+      setChecking(false);
     }
   };
 

@@ -128,8 +128,12 @@ export default function AdminVipPage() {
       setAuditLogs(audJson.logs || []);
       setRedeemCodes(codJson.codes || []);
       setGatewaysData(gwJson);
-      if (gwJson?.gateways?.zapupi) setZapEnabled(gwJson.gateways.zapupi.enabled !== false);
-      if (gwJson?.gateways?.stripe) setStripeEnabled(gwJson.gateways.stripe.enabled !== false);
+      if (gwJson?.gateways?.zapupi) {
+        setZapEnabled(gwJson.gateways.zapupi.configured ? gwJson.gateways.zapupi.enabled !== false : true);
+      }
+      if (gwJson?.gateways?.stripe) {
+        setStripeEnabled(gwJson.gateways.stripe.configured ? gwJson.gateways.stripe.enabled !== false : true);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load VIP console.");
     } finally {
@@ -365,19 +369,20 @@ export default function AdminVipPage() {
     }
   };
 
-  const runMemberAction = async (uid: string) => {
+  const runMemberAction = async (uid: string, actionOverride?: typeof memberAction) => {
+    const effectiveAction = actionOverride || memberAction;
     setBusy(true);
     try {
       const payload: Record<string, unknown> = {
-        action: memberAction,
+        action: effectiveAction,
         notes: actionNotes.trim()
       };
-      if (memberAction === "grant") {
+      if (effectiveAction === "grant") {
         payload.planId = actionPlanId;
         payload.durationDays = Number(actionDays);
-      } else if (memberAction === "extend") {
+      } else if (effectiveAction === "extend") {
         payload.extendDays = Number(actionDays);
-      } else if (memberAction === "change_plan") {
+      } else if (effectiveAction === "change_plan") {
         payload.planId = actionPlanId;
         payload.recalculateExpiry = true;
       }
@@ -389,7 +394,7 @@ export default function AdminVipPage() {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error?.message || "VIP member update failed.");
-      toast.success(`VIP action (${memberAction}) applied cleanly.`);
+      toast.success(`VIP action (${effectiveAction}) applied cleanly.`);
       setSelectedMember(null);
       setDirectGrantUid("");
       await loadAll();
@@ -418,7 +423,9 @@ export default function AdminVipPage() {
   };
 
   const refundPayment = async (orderId: string) => {
-    const reason = window.prompt(`Enter refund / cancellation reason for order ${orderId}:`) || "Admin refund";
+    const promptInput = window.prompt(`Enter refund / cancellation reason for order ${orderId}:`);
+    if (promptInput === null) return;
+    const reason = promptInput.trim() || "Admin refund";
     setBusy(true);
     try {
       const res = await authFetch("/api/admin/vip/payments", {
@@ -446,7 +453,7 @@ export default function AdminVipPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `cinedheu-vip-members-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `novafilm-vip-members-${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
       URL.revokeObjectURL(url);
       toast.success("VIP members CSV exported.");
@@ -468,7 +475,7 @@ export default function AdminVipPage() {
   if (error) return <ErrorBanner title="VIP Console error" message={error} onRetry={loadAll} />;
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
@@ -509,6 +516,7 @@ export default function AdminVipPage() {
           ] as Array<[TabKey, string]>
         ).map(([key, label]) => (
           <button
+            type="button"
             key={key}
             onClick={() => setTab(key)}
             className={`rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
@@ -548,8 +556,8 @@ export default function AdminVipPage() {
             </Card>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card className="space-y-3">
+          <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+            <Card className="min-w-0 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="flex items-center gap-2 text-base font-bold text-white">
                   <CreditCard className="h-4 w-4 text-[#FBBF24]" /> Payment Gateway Status (INR)
@@ -630,7 +638,7 @@ export default function AdminVipPage() {
                   disabled={busy || !directGrantUid.trim()}
                   onClick={() => {
                     setMemberAction("grant");
-                    runMemberAction(directGrantUid.trim());
+                    runMemberAction(directGrantUid.trim(), "grant");
                   }}
                 >
                   <Crown className="h-3.5 w-3.5" /> Grant VIP Now
@@ -683,7 +691,7 @@ export default function AdminVipPage() {
             </div>
           </div>
 
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid min-w-0 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {plans.length === 0 ? (
               <Card className="col-span-full text-center text-xs text-[#A1A1AA]">
                 No custom plans saved in Firestore yet. Click &ldquo;Create Custom VIP Plan&rdquo; or &ldquo;Seed Default INR Plans&rdquo;.
@@ -844,8 +852,8 @@ export default function AdminVipPage() {
 
       {/* GATEWAYS TAB (ZAPUPI & STRIPE) */}
       {tab === "gateways" && (
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Card className="space-y-4">
+        <div className="grid min-w-0 gap-6 lg:grid-cols-2">
+          <Card className="min-w-0 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <KeyRound className="h-5 w-5 text-[#FBBF24]" />
@@ -997,9 +1005,9 @@ export default function AdminVipPage() {
 
       {/* MEMBERS TAB */}
       {tab === "members" && (
-        <Card className="space-y-4">
+        <Card className="min-w-0 space-y-4">
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative flex-1">
+            <div className="relative min-w-[180px] flex-1">
               <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#71717A]" />
               <input
                 type="search"
@@ -1031,49 +1039,55 @@ export default function AdminVipPage() {
                 No VIP memberships match the current filter.
               </p>
             ) : (
-              members.map((m) => (
-                <div
-                  key={m.membershipId || m.uid}
-                  className="flex flex-col justify-between gap-3 rounded-xl border border-white/10 bg-[#0A0A0D] p-3.5 md:flex-row md:items-center"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-white">
-                        {m.userEmail || m.userDisplayName || m.uid}
-                      </span>
-                      <Badge
-                        tone={
-                          m.effectiveStatus === "active"
-                            ? "gold"
-                            : m.effectiveStatus === "suspended"
-                              ? "orange"
-                              : "red"
-                        }
-                      >
-                        {m.effectiveStatus}
-                      </Badge>
-                      <Badge>{m.source}</Badge>
-                      {m.planName ? <Badge tone="primary">{m.planName}</Badge> : null}
-                    </div>
-                    <p className="mt-1 text-xs text-[#71717A]">
-                      UID: <span className="font-mono">{m.uid}</span> • Expires:{" "}
-                      {m.expiresAt ? new Date(m.expiresAt).toLocaleString() : "N/A"} ({m.daysRemaining ?? 0}d left)
-                    </p>
-                    {m.notes ? <p className="mt-0.5 text-xs text-[#A1A1AA]">Note: {m.notes}</p> : null}
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      setSelectedMember(m);
-                      setMemberAction("extend");
-                      setActionNotes(m.notes || "");
-                    }}
+              members.map((m) => {
+                const activeMem = m.activeMembership;
+                const isFreeNone = m.effectiveStatus === "none";
+                return (
+                  <div
+                    key={activeMem?.membershipId || m.uid}
+                    className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-white/10 bg-[#0A0A0D] p-3.5 md:flex-row md:items-center"
                   >
-                    Manage
-                  </Button>
-                </div>
-              ))
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="truncate font-semibold text-white">
+                          {m.email || m.displayName || m.uid}
+                        </span>
+                        <Badge
+                          tone={
+                            m.effectiveStatus === "active"
+                              ? "gold"
+                              : m.effectiveStatus === "suspended"
+                                ? "orange"
+                                : isFreeNone
+                                  ? "default"
+                                  : "red"
+                          }
+                        >
+                          {isFreeNone ? "free" : m.effectiveStatus}
+                        </Badge>
+                        {activeMem?.source ? <Badge>{activeMem.source}</Badge> : null}
+                        {activeMem?.planName ? <Badge tone="primary">{activeMem.planName}</Badge> : null}
+                      </div>
+                      <p className="mt-1 break-all text-xs text-[#71717A]">
+                        UID: <span className="font-mono">{m.uid}</span> • Expires:{" "}
+                        {activeMem?.expiresAt ? new Date(activeMem.expiresAt).toLocaleString() : "N/A"} ({m.remainingDays ?? 0}d left)
+                      </p>
+                      {activeMem?.notes ? <p className="mt-0.5 break-words text-xs text-[#A1A1AA]">Note: {activeMem.notes}</p> : null}
+                    </div>
+                    <Button
+                      size="sm"
+                      variant={isFreeNone ? "gold" : "secondary"}
+                      onClick={() => {
+                        setSelectedMember(m);
+                        setMemberAction(isFreeNone ? "grant" : "extend");
+                        setActionNotes(activeMem?.notes || "");
+                      }}
+                    >
+                      {isFreeNone ? "Grant VIP" : "Manage"}
+                    </Button>
+                  </div>
+                );
+              })
             )}
           </div>
         </Card>
@@ -1098,11 +1112,11 @@ export default function AdminVipPage() {
               {payments.map((p) => (
                 <div
                   key={p.orderId || p.paymentId}
-                  className="flex flex-col justify-between gap-2 rounded-xl border border-white/10 bg-[#0A0A0D] p-3 sm:flex-row sm:items-center"
+                  className="flex min-w-0 flex-col justify-between gap-2 rounded-xl border border-white/10 bg-[#0A0A0D] p-3 sm:flex-row sm:items-center"
                 >
-                  <div>
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-white">{p.orderId}</span>
+                      <span className="break-all font-mono text-xs font-bold text-white">{p.orderId}</span>
                       <Badge
                         tone={
                           p.status === "verified"
@@ -1206,7 +1220,7 @@ export default function AdminVipPage() {
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <div>
               <label className="mb-1 block text-xs font-semibold text-[#A1A1AA]">Price</label>
               <input
@@ -1384,7 +1398,7 @@ export default function AdminVipPage() {
         open={Boolean(selectedMember)}
         onClose={() => setSelectedMember(null)}
         title="Manage VIP Member"
-        subtitle={selectedMember ? `${selectedMember.userEmail || selectedMember.uid}` : undefined}
+        subtitle={selectedMember ? `${selectedMember.email || selectedMember.displayName || selectedMember.uid}` : undefined}
       >
         {selectedMember && (
           <div className="space-y-3">
@@ -1413,11 +1427,15 @@ export default function AdminVipPage() {
                   onChange={(e) => setActionPlanId(e.target.value)}
                   className="w-full rounded-xl border border-white/15 bg-[#0A0A0D] px-3 py-2 text-sm text-white outline-none"
                 >
-                  {plans.map((p) => (
-                    <option key={p.planId} value={p.planId}>
-                      {p.name} ({p.durationDays} days)
-                    </option>
-                  ))}
+                  {plans.length === 0 ? (
+                    <option value="vip_30_days">VIP Monthly (30 days)</option>
+                  ) : (
+                    plans.map((p) => (
+                      <option key={p.planId} value={p.planId}>
+                        {p.name} ({p.durationDays} days)
+                      </option>
+                    ))
+                  )}
                 </select>
               </div>
             )}

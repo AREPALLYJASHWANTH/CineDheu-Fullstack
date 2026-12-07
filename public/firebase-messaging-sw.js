@@ -7,17 +7,17 @@ self.addEventListener("push", (event) => {
   try {
     payload = event.data.json();
   } catch {
-    payload = { notification: { title: "CineDheu", body: event.data.text() } };
+    payload = { notification: { title: "NovaFilm", body: event.data.text() } };
   }
-  const title = payload.notification?.title || payload.data?.title || "CineDheu Update";
+  const title = payload.notification?.title || payload.data?.title || "NovaFilm Update";
   const body = payload.notification?.body || payload.data?.message || "";
   const link = payload.fcmOptions?.link || payload.data?.downloadUrl || payload.data?.link || "/notifications";
 
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
-      icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
+      icon: "/novafilm-logo.jpg",
+      badge: "/novafilm-logo.jpg",
       data: { link }
     })
   );

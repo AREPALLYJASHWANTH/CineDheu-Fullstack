@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { AlertCircle, Check, Crown, History, KeyRound, ShieldCheck, Sparkles, Ticket } from "lucide-react";
 import type { PaymentProvider, VipMembership, VipPayment, VipPlan } from "@/lib/schemas/vip";
 import { useAuth } from "@/lib/client/auth-context";
-import { Badge, Button, Card, VipBadge } from "@/components/shared/ui";
+import { Badge, Button, Card, ErrorBanner, VipBadge } from "@/components/shared/ui";
 import { toast } from "sonner";
 
 interface ProviderInfo {
@@ -38,12 +38,16 @@ function VipInner() {
   const orderIdParam = searchParams.get("orderId");
   const providerParam = searchParams.get("provider") as PaymentProvider | null;
   const sessionIdParam = searchParams.get("session_id");
+  const cancelledParam = searchParams.get("cancelled");
+  const failedParam = searchParams.get("failed");
   const returnTo = searchParams.get("returnTo");
 
-  const { user, authFetch, openAuthModal, refreshSessionAndVip } = useAuth();
+  const { user, appConfig, authFetch, openAuthModal, refreshSessionAndVip } = useAuth();
+  const vipEnabled = appConfig?.featureFlags?.vipSubscriptionsEnabled !== false;
   const [plans, setPlans] = useState<VipPlan[]>([]);
   const [providers, setProviders] = useState<ProviderInfo[]>([]);
   const [providersLoaded, setProvidersLoaded] = useState(false);
+  const [loadError, setLoadError] = useState("");
   const [statusData, setStatusData] = useState<VipStatusPayload | null>(null);
   const [selectedProvider, setSelectedProvider] = useState<PaymentProvider>("zapupi");
   const [renewalMode, setRenewalMode] = useState<"extend_from_current" | "start_from_now">("extend_from_current");
@@ -53,35 +57,38 @@ function VipInner() {
   const [redeeming, setRedeeming] = useState(false);
 
   const loadVipData = async () => {
+    setLoadError("");
     try {
       const plansRes = await fetch("/api/user/vip/plans", { cache: "no-store" });
-      if (plansRes.ok) {
-        const pj = await plansRes.json();
-        setPlans(pj.plans || []);
-        const nextProviders = (pj.providers || []).filter((p: ProviderInfo) => p.configured);
-        setProviders(nextProviders);
-        if (nextProviders.length > 0) {
-          setSelectedProvider((prev) =>
-            nextProviders.some((p: ProviderInfo) => p.provider === prev) ? prev : nextProviders[0].provider
-          );
-        }
+      if (!plansRes.ok) {
+        const errJson = await plansRes.json().catch(() => ({}));
+        throw new Error(errJson?.error?.message || "Failed to load VIP plans.");
+      }
+      const pj = await plansRes.json();
+      setPlans(pj.plans || []);
+      const nextProviders = (pj.providers || []).filter((p: ProviderInfo) => p.configured);
+      setProviders(nextProviders);
+      if (nextProviders.length > 0) {
+        setSelectedProvider((prev) =>
+          nextProviders.some((p: ProviderInfo) => p.provider === prev) ? prev : nextProviders[0].provider
+        );
       }
       if (user) {
         const stRes = await authFetch("/api/user/vip/status", { cache: "no-store" });
         if (stRes.ok) {
           const sj = (await stRes.json()) as VipStatusPayload;
           setStatusData(sj);
-          const nextProviders = (sj.providers || []).filter((p) => p.configured);
-          if (nextProviders.length > 0) {
-            setProviders(nextProviders);
+          const nextStProviders = (sj.providers || []).filter((p) => p.configured);
+          if (nextStProviders.length > 0) {
+            setProviders(nextStProviders);
             setSelectedProvider((prev) =>
-              nextProviders.some((p) => p.provider === prev) ? prev : nextProviders[0].provider
+              nextStProviders.some((p) => p.provider === prev) ? prev : nextStProviders[0].provider
             );
           }
         }
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Could not load VIP data.");
     } finally {
       setProvidersLoaded(true);
     }
@@ -91,6 +98,14 @@ function VipInner() {
     loadVipData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.uid]);
+
+  useEffect(() => {
+    if (cancelledParam === "1") {
+      toast.info("Payment was cancelled. No charge was applied.");
+    } else if (failedParam === "1") {
+      toast.error("Payment failed or could not be completed. Please try again.");
+    }
+  }, [cancelledParam, failedParam]);
 
   // Verify returning payment server-side (never trusting URL callback alone)
   useEffect(() => {
@@ -200,6 +215,12 @@ function VipInner() {
 
   return (
     <div className="space-y-6 md:space-y-8">
+      {loadError && <ErrorBanner title="VIP data unavailable" message={loadError} onRetry={loadVipData} />}
+      {!vipEnabled && (
+        <div className="rounded-2xl border border-[#F59E0B]/40 bg-[#F59E0B]/15 p-4 text-xs text-[#FCD34D]">
+          Online VIP purchases are temporarily paused by the administrator. Redeem codes can still be claimed if available.
+        </div>
+      )}
       {verifying && (
         <div className="rounded-2xl border border-[#FBBF24]/40 bg-[#FBBF24]/15 p-4 text-xs text-[#FBBF24]">
           Verifying payment status securely with payment provider…
@@ -381,11 +402,19 @@ function VipInner() {
 
                 <Button
                   variant={isPopular ? "gold" : "secondary"}
-                  disabled={busyPlanId === plan.planId}
+                  disabled={busyPlanId === plan.planId || !vipEnabled || (providersLoaded && readyProviders.length === 0)}
                   onClick={() => handleSubscribe(plan)}
                   className="w-full"
                 >
-                  {busyPlanId === plan.planId ? "Processing…" : isVip ? "Renew / Extend" : "Get VIP"}
+                  {busyPlanId === plan.planId
+                    ? "Processing…"
+                    : !vipEnabled
+                      ? "Unavailable"
+                      : providersLoaded && readyProviders.length === 0
+                        ? "Checkout Offline"
+                        : isVip
+                          ? "Renew / Extend"
+                          : "Get VIP"}
                 </Button>
               </div>
             );
@@ -435,10 +464,10 @@ function VipInner() {
             ) : (
               <div className="space-y-2">
                 {statusData.membershipHistory.map((m) => (
-                  <div key={m.membershipId} className="flex items-center justify-between rounded-xl border border-white/10 bg-[#181B25] p-3 text-xs">
-                    <div>
-                      <strong className="text-white">{m.planName || m.planId}</strong>
-                      <div className="text-[11px] text-[#71717A]">
+                  <div key={m.membershipId} className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#181B25] p-3 text-xs">
+                    <div className="min-w-0 flex-1">
+                      <strong className="block truncate text-white">{m.planName || m.planId}</strong>
+                      <div className="truncate text-[11px] text-[#71717A]">
                         Source: {m.source} · Expires {new Date(m.expiresAt).toLocaleDateString()}
                       </div>
                     </div>
@@ -460,10 +489,10 @@ function VipInner() {
             ) : (
               <div className="space-y-2">
                 {statusData.paymentHistory.map((p) => (
-                  <div key={p.orderId} className="flex items-center justify-between rounded-xl border border-white/10 bg-[#181B25] p-3 text-xs">
-                    <div>
-                      <strong className="text-white">{p.planName || p.planId}</strong>
-                      <div className="text-[11px] text-[#71717A]">
+                  <div key={p.orderId} className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#181B25] p-3 text-xs">
+                    <div className="min-w-0 flex-1">
+                      <strong className="block truncate text-white">{p.planName || p.planId}</strong>
+                      <div className="break-all text-[11px] text-[#71717A]">
                         {p.currency} {p.amount} · {p.provider.toUpperCase()} · {p.orderId}
                       </div>
                     </div>

@@ -106,7 +106,7 @@ export default function AdminSectionsPage() {
   if (error) return <ErrorBanner title="Sections error" message={error} onRetry={load} />;
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-white">Sections &amp; Rails</h1>
@@ -121,12 +121,12 @@ export default function AdminSectionsPage() {
       <Card className="divide-y divide-white/10">
         {sections.map((s, idx) => (
           <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs">
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <strong className={s.visible ? "text-white" : "line-through text-[#A1A1AA]"}>{s.title}</strong>
                 {!s.visible && <Badge tone="red">Hidden</Badge>}
               </div>
-              <div className="text-[11px] text-[#71717A]">{s.count} titles · {s.id}</div>
+              <div className="break-all text-[11px] text-[#71717A]">{s.count} titles · {s.id}</div>
             </div>
             <div className="flex items-center gap-2">
               <button

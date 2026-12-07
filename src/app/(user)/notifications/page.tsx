@@ -47,7 +47,18 @@ export default function NotificationsPage() {
   const markAllRead = async () => {
     try {
       const res = await authFetch("/api/user/notifications/read-all", { method: "POST" });
-      if (!res.ok) throw new Error("Failed");
+      if (!res.ok) {
+        const unread = notifications.filter((n) => !n.read);
+        await Promise.all(
+          unread.map((n) =>
+            setDoc(
+              doc(getFirebaseClientDb(), "users", user.uid, "notifications", n.id),
+              { read: true, readAt: serverTimestamp() },
+              { merge: true }
+            )
+          )
+        );
+      }
       toast.success("All notifications marked as read");
     } catch {
       toast.error("Could not mark all notifications as read.");
@@ -116,7 +127,7 @@ export default function NotificationsPage() {
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                       {!n.read && <span className="h-2 w-2 rounded-full bg-[#E50936]" />}
-                      <strong className="text-sm text-white">{n.title}</strong>
+                      <strong className="break-words text-sm text-white">{n.title}</strong>
                       <Badge tone={n.vipEvent ? "gold" : n.type === "security_notice" ? "red" : "default"}>
                         {n.vipEvent || n.type}
                       </Badge>
@@ -128,7 +139,7 @@ export default function NotificationsPage() {
                         </span>
                       )}
                     </div>
-                    <p className="text-xs leading-relaxed text-[#D4D4D8]">{n.message}</p>
+                    <p className="break-words text-xs leading-relaxed text-[#D4D4D8]">{n.message}</p>
                     {n.releaseNotes && (
                       <p className="rounded-xl bg-[#08090D] p-2.5 text-[11px] text-[#A1A1AA]">{n.releaseNotes}</p>
                     )}

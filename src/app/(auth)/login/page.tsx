@@ -12,7 +12,9 @@ function LoginFormInner() {
   const router = useRouter();
   const params = useSearchParams();
   const returnTo = params.get("next") || "/";
-  const { user, role, signInEmail, signInGoogle } = useAuth();
+  const { user, role, appConfig, signInEmail, signInGoogle } = useAuth();
+  const googleEnabled = Boolean(appConfig?.featureFlags?.googleSignInEnabled);
+  const guestAllowed = appConfig?.featureFlags?.guestBrowsing !== false;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -22,7 +24,10 @@ function LoginFormInner() {
   useEffect(() => {
     if (user) {
       if (role === "admin") router.replace("/admin");
-      else router.replace(returnTo.startsWith("/") ? returnTo : "/");
+      else {
+        const safeNext = returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/";
+        router.replace(safeNext);
+      }
     }
   }, [user, role, router, returnTo]);
 
@@ -53,7 +58,9 @@ function LoginFormInner() {
 
         <h1 className="font-display text-2xl font-extrabold text-white">Sign in</h1>
         <p className="mt-1 text-xs text-[#A1A1AA]">
-          Sign in with your NovaFilm Firebase account or continue browsing as a guest.
+          {guestAllowed
+            ? "Sign in with your NovaFilm Firebase account or continue browsing as a guest."
+            : "Sign in with your NovaFilm Firebase account to continue."}
         </p>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-3">
@@ -98,33 +105,47 @@ function LoginFormInner() {
           <Link href="/register" className="text-white hover:underline">Create account</Link>
         </div>
 
-        <div className="my-4 flex items-center gap-3 text-[11px] text-[#71717A]">
-          <span className="h-px flex-1 bg-white/10" />
-          <span>or</span>
-          <span className="h-px flex-1 bg-white/10" />
-        </div>
+        {(googleEnabled || guestAllowed) && (
+          <>
+            <div className="my-4 flex items-center gap-3 text-[11px] text-[#71717A]">
+              <span className="h-px flex-1 bg-white/10" />
+              <span>or</span>
+              <span className="h-px flex-1 bg-white/10" />
+            </div>
 
-        <div className="space-y-2">
-          <Button
-            type="button"
-            variant="secondary"
-            className="w-full"
-            onClick={async () => {
-              try {
-                await signInGoogle();
-              } catch (err) {
-                setError(mapAuthError(err));
-              }
-            }}
-          >
-            Continue with Google
-          </Button>
-          <Link href="/" className="block">
-            <Button type="button" variant="ghost" className="w-full">
-              <Compass className="h-4 w-4" /> Continue as Guest
-            </Button>
-          </Link>
-        </div>
+            <div className="space-y-2">
+              {googleEnabled && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={loading}
+                  className="w-full"
+                  onClick={async () => {
+                    setError("");
+                    setLoading(true);
+                    try {
+                      await signInGoogle();
+                      toast.success("Signed in with Google");
+                    } catch (err) {
+                      setError(mapAuthError(err));
+                    } finally {
+                      setLoading(false);
+                    }
+                  }}
+                >
+                  Continue with Google
+                </Button>
+              )}
+              {guestAllowed && (
+                <Link href="/" className="block">
+                  <Button type="button" variant="ghost" className="w-full">
+                    <Compass className="h-4 w-4" /> Continue as Guest
+                  </Button>
+                </Link>
+              )}
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

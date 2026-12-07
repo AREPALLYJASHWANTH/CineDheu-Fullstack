@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Compass } from "lucide-react";
@@ -10,12 +10,17 @@ import { toast } from "sonner";
 
 export default function RegisterPage() {
   const router = useRouter();
-  const { registerEmail } = useAuth();
+  const { user, appConfig, registerEmail } = useAuth();
+  const guestAllowed = appConfig?.featureFlags?.guestBrowsing !== false;
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (user) router.replace("/");
+  }, [user, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -94,9 +99,11 @@ export default function RegisterPage() {
 
         <div className="mt-4 flex items-center justify-between text-xs text-[#A1A1AA]">
           <Link href="/login" className="hover:text-white">Already have an account? Sign in</Link>
-          <Link href="/" className="inline-flex items-center gap-1 hover:text-white">
-            <Compass className="h-3.5 w-3.5" /> Guest mode
-          </Link>
+          {guestAllowed && (
+            <Link href="/" className="inline-flex items-center gap-1 hover:text-white">
+              <Compass className="h-3.5 w-3.5" /> Guest mode
+            </Link>
+          )}
         </div>
       </div>
     </div>

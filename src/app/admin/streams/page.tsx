@@ -27,7 +27,7 @@ export default function AdminStreamsPage() {
       const res = await authFetch("/api/admin/catalogue", { cache: "no-store" });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error?.message || "Failed to load titles.");
-      let list = (json.items || []) as CatalogueItem[];
+      let list = [...((json.customItems || []) as CatalogueItem[]), ...((json.items || []) as CatalogueItem[])];
       if (!list.length) {
         const home = await fetchHomeWithFallback(null, { raw: true, fetcher: authFetch }).catch(() => null);
         if (home) list = home.sections.flatMap((s) => s.items);
@@ -91,7 +91,7 @@ export default function AdminStreamsPage() {
     .slice(0, 25);
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-white">Episodes &amp; Stream Probes</h1>
@@ -128,14 +128,14 @@ export default function AdminStreamsPage() {
       </Card>
 
       {selected && (
-        <div className="grid gap-6 lg:grid-cols-3">
-          <Card className="space-y-3">
+        <div className="grid min-w-0 gap-6 lg:grid-cols-3">
+          <Card className="min-w-0 space-y-3">
             <h2 className="font-display text-base font-bold text-white">Episodes ({episodes?.seasons?.length || 0} seasons)</h2>
             {!episodes?.seasons?.length && !episodes?.episodes?.length ? (
               <p className="text-xs text-[#71717A]">Single movie or no episode list.</p>
             ) : (
               <div className="max-h-80 space-y-2 overflow-y-auto">
-                {(episodes.seasons.length ? episodes.seasons.flatMap((s) => s.episodes) : episodes.episodes).map((ep) => (
+                {(episodes.seasons?.length ? episodes.seasons.flatMap((s) => s.episodes) : episodes.episodes || []).map((ep) => (
                   <button
                     key={ep.id}
                     type="button"
@@ -150,7 +150,7 @@ export default function AdminStreamsPage() {
             )}
           </Card>
 
-          <Card className="space-y-3 lg:col-span-2">
+          <Card className="min-w-0 space-y-3 lg:col-span-2">
             <h2 className="flex items-center gap-2 font-display text-base font-bold text-white">
               <Server className="h-4 w-4 text-[#E50936]" /> Stream Sources ({streams?.streams?.length || 0})
             </h2>
@@ -163,8 +163,8 @@ export default function AdminStreamsPage() {
                   return (
                     <div key={idx} className="rounded-xl border border-white/10 bg-[#181B25] p-3 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <strong className="text-white">{s.server}</strong>
+                        <div className="min-w-0 flex-1">
+                          <strong className="block truncate text-white">{s.server}</strong>
                           <div className="text-[11px] text-[#71717A]">
                             {[s.quality, s.language, s.type?.toUpperCase(), s.fileSize].filter(Boolean).join(" · ")}
                           </div>

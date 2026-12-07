@@ -7,6 +7,14 @@ import { Badge, Button, Card, ErrorBanner, Modal } from "@/components/shared/ui"
 import { MaintenanceScreen } from "@/components/shared/maintenance-screen";
 import { toast } from "sonner";
 
+function toLocalDateTimeValue(iso?: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 export default function AdminSettingsPage() {
   const { authFetch, refreshSessionAndVip } = useAuth();
   const [loading, setLoading] = useState(true);
@@ -48,7 +56,7 @@ export default function AdminSettingsPage() {
       if (!res.ok) throw new Error(json?.error?.message || "Failed to load settings.");
       setAdminConfigured(Boolean(json.firebaseAdminConfigured));
       const s = json.settings || {};
-      const reopenIso = s.expectedReopenAt ? new Date(s.expectedReopenAt).toISOString().slice(0, 16) : "";
+      const reopenIso = toLocalDateTimeValue(s.expectedReopenAt);
       setForm({
         appName: s.appName || "NovaFilm",
         supportEmail: s.supportEmail || "",
@@ -129,7 +137,7 @@ export default function AdminSettingsPage() {
   if (error) return <ErrorBanner title="Settings error" message={error} onRetry={load} />;
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-white">
@@ -253,7 +261,7 @@ export default function AdminSettingsPage() {
                 type="email"
                 value={form.supportEmail}
                 onChange={(e) => setForm({ ...form, supportEmail: e.target.value })}
-                placeholder="support@cinedheu.app"
+                placeholder="support@novafilm.app"
                 className="w-full rounded-xl border border-white/15 bg-[#0A0A0D] px-3 py-2 text-sm text-white outline-none"
               />
             </div>

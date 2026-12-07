@@ -31,10 +31,13 @@ interface ReviewItem {
 function DetailsInner() {
   const params = useSearchParams();
   const contentUrl = params.get("url") || "";
-  const { user, authFetch, openAuthModal } = useAuth();
+  const { user, appConfig, authFetch, openAuthModal } = useAuth();
+  const downloadsEnabled = appConfig?.featureFlags?.downloadsEnabled !== false;
+  const reviewsEnabled = appConfig?.featureFlags?.reviewsEnabled !== false;
+  const requireVerification = Boolean(appConfig?.featureFlags?.requireEmailVerification);
   const { isInWatchlist, toggleWatchlist, findLatestProgress } = useLibrary();
 
-  const [details, setDetails] = useState<(DetailsResponse & { tmdb?: any; memberReviewSummary?: any; vipGateReason?: string }) | null>(null);
+  const [details, setDetails] = useState<(DetailsResponse & { tmdb?: any; tmdbStatus?: string; memberReviewSummary?: any; vipGateReason?: string }) | null>(null);
   const [episodes, setEpisodes] = useState<EpisodesResponse | null>(null);
   const [activeSeasonIdx, setActiveSeasonIdx] = useState(0);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
@@ -83,7 +86,15 @@ function DetailsInner() {
         if (revJson.myReview) {
           setReviewRating(revJson.myReview.rating || 8);
           setReviewComment(revJson.myReview.comment || "");
+        } else {
+          setReviewRating(8);
+          setReviewComment("");
         }
+      } else {
+        setReviews([]);
+        setMyReview(null);
+        setReviewRating(8);
+        setReviewComment("");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load title.");
@@ -97,10 +108,10 @@ function DetailsInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contentUrl, user?.uid]);
 
-  const openDownloads = async (epId = "0") => {
+  const openDownloads = async (epId = "0", seasonNum?: string) => {
     setDownloadModal({ open: true, loading: true, data: null, error: "" });
     try {
-      const json = await fetchStreamsWithFallback(authFetch, contentUrl, epId);
+      const json = await fetchStreamsWithFallback(authFetch, contentUrl, epId, seasonNum);
       setDownloadModal({ open: true, loading: false, data: json, error: "" });
     } catch (err) {
       setDownloadModal({
@@ -157,11 +168,12 @@ function DetailsInner() {
   const activeSeason = seasons[activeSeasonIdx] || seasons[0];
   const latestProg = findLatestProgress(contentUrl);
   const firstEp = activeSeason?.episodes?.[0];
+  const firstSeason = firstEp?.season || activeSeason?.seasonNum || "";
   const playHref = isSer
     ? latestProg
       ? `/watch?url=${encodeURIComponent(contentUrl)}&ep=${encodeURIComponent(latestProg.episodeId)}&title=${encodeURIComponent(details.title)}`
       : firstEp
-        ? `/watch?url=${encodeURIComponent(contentUrl)}&ep=${encodeURIComponent(firstEp.id)}&title=${encodeURIComponent(details.title)}`
+        ? `/watch?url=${encodeURIComponent(contentUrl)}&ep=${encodeURIComponent(firstEp.id)}${firstSeason ? `&season=${encodeURIComponent(firstSeason)}` : ""}&title=${encodeURIComponent(details.title)}`
         : ""
     : `/watch?url=${encodeURIComponent(contentUrl)}&title=${encodeURIComponent(details.title)}`;
 
@@ -190,7 +202,14 @@ function DetailsInner() {
             className="w-full self-start overflow-hidden rounded-xl border border-white/15 shadow-2xl md:row-span-2 md:rounded-2xl"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={details.poster || details.backdrop} alt={details.title} className="aspect-[2/3] w-full object-cover" />
+            <img
+              src={details.poster || details.backdrop}
+              alt={details.title}
+              onError={(e) => {
+                (e.currentTarget as HTMLImageElement).style.opacity = "0.25";
+              }}
+              className="aspect-[2/3] w-full object-cover"
+            />
           </button>
 
           <div className="min-w-0 space-y-2 self-center md:self-start">
@@ -224,12 +243,31 @@ function DetailsInner() {
           <div className="col-span-2 min-w-0 space-y-3 md:col-span-1 md:col-start-2">
             <div className="flex flex-wrap gap-2">
               {playHref && (
-                <Link href={playHref}>
-                  <Button size="sm" variant={details.vipLocked ? "gold" : "primary"} className="sm:h-10 sm:px-4 sm:text-sm">
-                    {details.vipLocked ? <Crown className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 fill-current" />}
-                    {details.vipLocked ? "Unlock with VIP" : latestProg ? "Resume" : "Play Now"}
-                  </Button>
-                </Link>
+                details.vipLocked ? (
+                  user ? (
+                    <Link href={`/vip?returnTo=${encodeURIComponent(`/details?url=${encodeURIComponent(contentUrl)}`)}`}>
+                      <Button size="sm" variant="gold" className="sm:h-10 sm:px-4 sm:text-sm">
+                        <Crown className="h-3.5 w-3.5" /> Unlock with VIP
+                      </Button>
+                    </Link>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="gold"
+                      className="sm:h-10 sm:px-4 sm:text-sm"
+                      onClick={() => openAuthModal({ mode: "signin", reason: `Sign in to unlock "${details.title}" with VIP.` })}
+                    >
+                      <Crown className="h-3.5 w-3.5" /> Unlock with VIP
+                    </Button>
+                  )
+                ) : (
+                  <Link href={playHref}>
+                    <Button size="sm" variant="primary" className="sm:h-10 sm:px-4 sm:text-sm">
+                      <Play className="h-3.5 w-3.5 fill-current" />
+                      {latestProg ? "Resume" : "Play Now"}
+                    </Button>
+                  </Link>
+                )
               )}
               <Button
                 size="sm"
@@ -255,16 +293,22 @@ function DetailsInner() {
                   Trailer
                 </Button>
               )}
-              <Button size="sm" variant="ghost" className="sm:h-10 sm:px-3" onClick={() => openDownloads("0")}>
-                <Download className="h-3.5 w-3.5" /> Download
-              </Button>
+              {downloadsEnabled && (
+                <Button size="sm" variant="ghost" className="sm:h-10 sm:px-3" onClick={() => openDownloads("0")}>
+                  <Download className="h-3.5 w-3.5" /> Download
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant="ghost"
                 className="sm:h-10 sm:px-3"
-                onClick={() => {
-                  navigator.clipboard?.writeText(window.location.href);
-                  toast.success("Link copied");
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard?.writeText(window.location.href);
+                    toast.success("Link copied");
+                  } catch {
+                    toast.error("Clipboard copy unavailable.");
+                  }
                 }}
               >
                 <Share2 className="h-3.5 w-3.5" /> Share
@@ -347,14 +391,16 @@ function DetailsInner() {
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Link href={`/watch?url=${encodeURIComponent(contentUrl)}&ep=${encodeURIComponent(ep.id)}&title=${encodeURIComponent(details.title)}`}>
-                    <Button size="sm" variant={details.vipLocked ? "gold" : "primary"}>
+                  <Link href={`/watch?url=${encodeURIComponent(contentUrl)}&ep=${encodeURIComponent(ep.id)}${ep.season ? `&season=${encodeURIComponent(ep.season)}` : ""}&title=${encodeURIComponent(details.title)}`}>
+                    <Button size="sm" variant={details.vipLocked || ep.accessLevel === "vip_only" ? "gold" : "primary"}>
                       <Play className="h-3.5 w-3.5 fill-current" /> Play
                     </Button>
                   </Link>
-                  <Button size="sm" variant="secondary" onClick={() => openDownloads(ep.id)}>
-                    <Download className="h-3.5 w-3.5" />
-                  </Button>
+                  {downloadsEnabled && (
+                    <Button size="sm" variant="secondary" onClick={() => openDownloads(ep.id, ep.season)}>
+                      <Download className="h-3.5 w-3.5" />
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}
@@ -416,22 +462,30 @@ function DetailsInner() {
                 Separate from TMDb ratings. Moderated before public display.
               </p>
             </div>
-            <Button
-              size="sm"
-              onClick={() => {
-                if (!user) {
-                  openAuthModal({
-                    mode: "signin",
-                    reason: `Sign in to review "${details.title}".`,
-                    onSuccess: () => setReviewModalOpen(true)
-                  });
-                } else {
-                  setReviewModalOpen(true);
-                }
-              }}
-            >
-              {myReview ? "Edit your review" : "Write a review"}
-            </Button>
+            {reviewsEnabled ? (
+              <Button
+                size="sm"
+                onClick={() => {
+                  if (!user) {
+                    openAuthModal({
+                      mode: "signin",
+                      reason: `Sign in to review "${details.title}".`,
+                      onSuccess: () => setReviewModalOpen(true)
+                    });
+                  } else if (requireVerification && !user.emailVerified) {
+                    toast.warning("Please verify your email in Account settings before writing a review.");
+                  } else {
+                    setReviewModalOpen(true);
+                  }
+                }}
+              >
+                {myReview ? "Edit your review" : "Write a review"}
+              </Button>
+            ) : (
+              <span className="rounded-lg border border-white/10 bg-[#181B25] px-2.5 py-1 text-[11px] text-[#71717A]">
+                Reviews disabled
+              </span>
+            )}
           </div>
 
           {myReview && myReview.status !== "approved" && (
@@ -479,7 +533,9 @@ function DetailsInner() {
             </div>
             <div className="flex justify-between rounded-xl bg-[#181B25] p-3">
               <span className="text-[#A1A1AA]">TMDb Rating</span>
-              <strong className="text-[#10B981]">{tmdbRating ? `${tmdbRating}/10` : "Not configured"}</strong>
+              <strong className="text-[#10B981]">
+                {tmdbRating ? `${tmdbRating}/10` : details.tmdbStatus === "UNCONFIGURED" ? "Not configured" : "Not listed"}
+              </strong>
             </div>
             {details.communityVerdict && (
               <div className="flex justify-between rounded-xl bg-[#181B25] p-3">
@@ -526,34 +582,46 @@ function DetailsInner() {
           <p className="text-xs text-[#A1A1AA]">Checking entitlements &amp; loading links…</p>
         ) : downloadModal.error ? (
           <ErrorBanner title="Download locked" message={downloadModal.error} />
-        ) : (
-          <div className="space-y-2">
-            {(downloadModal.data?.downloads?.length
+        ) : (() => {
+          const items = !downloadsEnabled
+            ? []
+            : downloadModal.data?.downloads?.length
               ? downloadModal.data.downloads
-              : (downloadModal.data?.streams || []).map((s) => ({
-                  server: s.server,
-                  quality: s.quality,
-                  language: s.language,
-                  fileSize: s.fileSize,
-                  link: s.downloadUrl || s.link
-                }))
-            ).map((d, i) => (
-              <div key={i} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#181B25] p-3">
-                <div className="min-w-0">
-                  <div className="truncate text-xs font-bold text-white">{d.server}</div>
-                  <div className="text-[11px] text-[#A1A1AA]">
-                    {[d.quality, d.language, d.fileSize].filter(Boolean).join(" · ")}
+              : (downloadModal.data?.streams || [])
+                  .filter((s) => s.downloadUrl || s.link)
+                  .map((s) => ({
+                    server: s.server,
+                    quality: s.quality,
+                    language: s.language,
+                    fileSize: s.fileSize,
+                    link: s.downloadUrl || s.link
+                  }));
+          if (!downloadsEnabled) {
+            return <p className="text-xs text-[#A1A1AA]">Downloads are disabled by the administrator.</p>;
+          }
+          if (!items.length) {
+            return <p className="text-xs text-[#A1A1AA]">No download links are available for this episode yet.</p>;
+          }
+          return (
+            <div className="space-y-2">
+              {items.map((d, i) => (
+                <div key={i} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#181B25] p-3">
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-bold text-white">{d.server}</div>
+                    <div className="text-[11px] text-[#A1A1AA]">
+                      {[d.quality, d.language, d.fileSize].filter(Boolean).join(" · ")}
+                    </div>
                   </div>
+                  <a href={d.link} target="_blank" rel="noopener noreferrer">
+                    <Button size="sm" variant="secondary">
+                      <Download className="h-3.5 w-3.5" /> Download
+                    </Button>
+                  </a>
                 </div>
-                <a href={d.link} target="_blank" rel="noopener noreferrer">
-                  <Button size="sm" variant="secondary">
-                    <Download className="h-3.5 w-3.5" /> Download
-                  </Button>
-                </a>
-              </div>
-            ))}
-          </div>
-        )}
+              ))}
+            </div>
+          );
+        })()}
       </Modal>
 
       <Modal open={reviewModalOpen} onClose={() => setReviewModalOpen(false)} title={myReview ? "Edit your review" : "Write a review"}>

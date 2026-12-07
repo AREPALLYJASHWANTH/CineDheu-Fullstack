@@ -68,7 +68,7 @@ export default function AdminReleasesPage() {
   if (error) return <ErrorBanner title="Releases error" message={error} onRetry={load} />;
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-white">Releases / OTA</h1>
@@ -120,8 +120,8 @@ export default function AdminReleasesPage() {
                       {v.apkHashVerified ? "APK SHA-256 Verified" : "Verification Notes"}
                     </strong>
                   </div>
-                  {v.sha256Expected && <div className="text-[11px] text-[#A1A1AA]">Expected SHA-256: <code>{v.sha256Expected}</code></div>}
-                  {v.signingFingerprint && <div className="text-[11px] text-[#A1A1AA]">Signing cert: <code>{v.signingFingerprint}</code></div>}
+                  {v.sha256Expected && <div className="break-all text-[11px] text-[#A1A1AA]">Expected SHA-256: <code>{v.sha256Expected}</code></div>}
+                  {v.signingFingerprint && <div className="break-all text-[11px] text-[#A1A1AA]">Signing cert: <code>{v.signingFingerprint}</code></div>}
                   {v.notes?.map((n: string, i: number) => (
                     <div key={i} className="text-[11px] text-[#FCD34D]">• {n}</div>
                   ))}
@@ -148,7 +148,7 @@ export default function AdminReleasesPage() {
                   variant="secondary"
                   onClick={() =>
                     router.push(
-                      `/admin/broadcasts?title=${encodeURIComponent(`CineDheu ${r.tagName} Update`)}&version=${encodeURIComponent(r.tagName)}&channel=${ch}&downloadUrl=${encodeURIComponent(r.apkUrl || r.htmlUrl)}`
+                      `/admin/broadcasts?title=${encodeURIComponent(`NovaFilm ${r.tagName} Update`)}&version=${encodeURIComponent(r.tagName)}&channel=${ch}&downloadUrl=${encodeURIComponent(r.apkUrl || r.htmlUrl)}`
                     )
                   }
                 >

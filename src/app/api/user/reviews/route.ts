@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
     .map((r: any) => ({
       id: r.id,
       mediaId: r.mediaId,
-      authorName: String(r.authorName || "CineDheu member"),
+      authorName: String(r.authorName || "NovaFilm member"),
       authorPhoto: String(r.authorPhoto || ""),
       authorIsVip: Boolean(r.authorIsVip),
       rating: Number(r.rating) || 0,
@@ -125,7 +125,7 @@ export async function POST(request: NextRequest) {
     contentUrl: parsed.data.contentUrl,
     title: sanitizePlainText(parsed.data.title, 200),
     uid,
-    authorName: sanitizePlainText(userData.displayName || authRes.actor.email.split("@")[0] || "CineDheu member", 60),
+    authorName: sanitizePlainText(userData.displayName || authRes.actor.email.split("@")[0] || "NovaFilm member", 60),
     authorPhoto: String(userData.photoURL || ""),
     authorIsVip: Boolean(vipEval?.evaluation.isVip),
     rating: parsed.data.rating,

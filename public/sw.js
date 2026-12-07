@@ -1,7 +1,7 @@
 /* CineDheu Service Worker — shell, images & public non-VIP catalogue GETs only.
    CRITICAL: Never caches video segments (.mp4, .m3u8, .mpd, .ts, .m4s, .mkv),
    protected VIP stream responses, authentication cookies, or Firestore traffic. */
-const VERSION = "cinedheu-next-v2";
+const VERSION = "novafilm-next-v3";
 const SHELL_CACHE = `${VERSION}-shell`;
 const IMAGE_CACHE = `${VERSION}-images`;
 const API_CACHE = `${VERSION}-api`;

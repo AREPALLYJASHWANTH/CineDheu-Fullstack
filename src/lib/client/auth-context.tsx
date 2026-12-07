@@ -275,10 +275,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         },
         async () => {
           // Fallback to server API if client Firestore query fails
-          const res = await authFetch("/api/user/notifications");
-          if (res.ok) {
-            const json = (await res.json()) as { notifications?: UserNotificationItem[] };
-            setNotifications(json.notifications || []);
+          try {
+            const res = await authFetch("/api/user/notifications");
+            if (res.ok) {
+              const json = (await res.json()) as { notifications?: UserNotificationItem[] };
+              setNotifications(json.notifications || []);
+            }
+          } catch {
+            // ignore offline/fallback error
           }
         }
       );

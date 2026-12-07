@@ -106,7 +106,7 @@ export async function GET(request: NextRequest) {
     await Promise.all([
       db.collection("users").limit(500).get(),
       db.collection("reviews").limit(300).get(),
-      db.collection("broadcasts").orderBy("createdAt", "desc").limit(10).get().catch(() => db.collection("broadcasts").limit(10).get()),
+      db.collection("broadcasts").orderBy("createdAt", "desc").limit(200).get().catch(() => db.collection("broadcasts").limit(200).get()),
       db.collection("adminAudit").orderBy("createdAt", "desc").limit(20).get().catch(() => db.collection("adminAudit").limit(20).get()),
       db.collection("aiKnowledge").limit(300).get(),
       db.collection("vipMemberships").limit(500).get(),

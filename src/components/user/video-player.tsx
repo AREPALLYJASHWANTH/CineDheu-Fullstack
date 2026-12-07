@@ -23,6 +23,7 @@ import {
   X
 } from "lucide-react";
 import type { Episode, ExternalSubtitle, StreamItem, StreamsResponse } from "@/lib/schemas/catalogue";
+import { useAuth } from "@/lib/client/auth-context";
 import { useLibrary } from "@/lib/client/library-store";
 import { formatPlaybackTime, qualityRank, shortQuality } from "@/lib/utils";
 import { Button } from "@/components/shared/ui";
@@ -86,7 +87,9 @@ export function VideoPlayer({
   streamsData: StreamsResponse;
   nextEpisode?: Episode | null;
 }) {
+  const { appConfig } = useAuth();
   const { prefs, findProgress, savePlaybackProgress, updatePrefs } = useLibrary();
+  const downloadsEnabled = appConfig?.featureFlags?.downloadsEnabled !== false;
   const shellRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hlsRef = useRef<any>(null);
@@ -267,13 +270,17 @@ export function VideoPlayer({
                   }))
                 );
               }
-              if (resumeAt > 0 && Number.isFinite(video.duration) && resumeAt < video.duration - 15) {
-                video.currentTime = resumeAt;
-              }
               video.playbackRate = speed;
               setBuffering(false);
               video.play().catch(() => {});
             });
+            const onHlsMeta = () => {
+              if (resumeAt > 0 && Number.isFinite(video.duration) && resumeAt < video.duration - 15) {
+                video.currentTime = resumeAt;
+              }
+              video.removeEventListener("loadedmetadata", onHlsMeta);
+            };
+            video.addEventListener("loadedmetadata", onHlsMeta);
             hls.on(HlsMod.Events.ERROR, (_evt: unknown, data: any) => {
               if (!data?.fatal) return;
               if (data.type === HlsMod.ErrorTypes.NETWORK_ERROR) {
@@ -287,7 +294,16 @@ export function VideoPlayer({
             });
           } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
             video.src = currentStream.link;
-            video.playbackRate = speed;
+            const onNativeMeta = () => {
+              if (resumeAt > 0 && Number.isFinite(video.duration) && resumeAt < video.duration - 15) {
+                video.currentTime = resumeAt;
+              }
+              video.playbackRate = speed;
+              setBuffering(false);
+              video.removeEventListener("loadedmetadata", onNativeMeta);
+            };
+            video.addEventListener("loadedmetadata", onNativeMeta);
+            video.play().catch(() => {});
           } else {
             throw new Error("HLS playback is not supported in this browser.");
           }
@@ -297,8 +313,15 @@ export function VideoPlayer({
           const player = dashjs.MediaPlayer().create();
           dashRef.current = player;
           player.initialize(video, currentStream.link, true);
-          video.playbackRate = speed;
-          setBuffering(false);
+          const onDashMeta = () => {
+            if (resumeAt > 0 && Number.isFinite(video.duration) && resumeAt < video.duration - 15) {
+              video.currentTime = resumeAt;
+            }
+            video.playbackRate = speed;
+            setBuffering(false);
+            video.removeEventListener("loadedmetadata", onDashMeta);
+          };
+          video.addEventListener("loadedmetadata", onDashMeta);
         } else if (kind === "mp4") {
           video.src = currentStream.link;
           video.load();
@@ -497,7 +520,9 @@ export function VideoPlayer({
         <AlertTriangle className="mx-auto mb-3 h-10 w-10 text-[#F59E0B]" />
         <h2 className="font-display text-lg font-bold text-white">No browser-playable stream</h2>
         <p className="mt-1 text-xs text-[#A1A1AA]">
-          This title only lists MKV or unsupported formats. Use the download links below to save a file.
+          {downloadsEnabled
+            ? "This title only lists MKV or unsupported formats. Use the download links below to save a file."
+            : "This title only lists MKV or unsupported formats and downloads are disabled by the administrator."}
         </p>
       </div>
     );
@@ -614,7 +639,12 @@ export function VideoPlayer({
                 fontSize: `${1.05 * prefs.subtitleFontScale}rem`,
                 color: prefs.subtitleColor,
                 backgroundColor: `rgba(0,0,0,${prefs.subtitleBgOpacity})`,
-                textShadow: "0 2px 4px #000"
+                textShadow:
+                  prefs.subtitleEdge === "none"
+                    ? "none"
+                    : prefs.subtitleEdge === "outline"
+                      ? "-1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000"
+                      : "0 2px 4px #000"
               }}
             >
               {activeCueText}
@@ -848,7 +878,7 @@ export function VideoPlayer({
                     })}
                   </div>
 
-                  {nonPlayableStreams.length > 0 && (
+                  {nonPlayableStreams.length > 0 && downloadsEnabled && (
                     <div className="space-y-1.5 border-t border-white/10 pt-2.5">
                       <div className="text-[10px] font-bold uppercase tracking-wider text-[#71717A]">
                         External / MKV Download Links
@@ -952,6 +982,16 @@ export function VideoPlayer({
                         <span>{t.name}</span>
                         {activeHlsTrack === t.id && <Check className="h-3.5 w-3.5 text-[#E50936]" />}
                       </button>
+                    ))
+                  ) : currentStream.externalAudio?.length ? (
+                    currentStream.externalAudio.map((aud, i) => (
+                      <div
+                        key={i}
+                        className="flex w-full items-center justify-between rounded-xl border border-white/10 bg-[#181B25] px-3 py-2.5 text-left text-xs text-[#D4D4D8]"
+                      >
+                        <span>{aud.label || aud.language || `Audio ${i + 1}`}</span>
+                        <span className="text-[10px] text-[#71717A]">{aud.language || "EXT"}</span>
+                      </div>
                     ))
                   ) : (
                     <p className="rounded-xl border border-white/10 bg-[#181B25] p-3 text-xs text-[#A1A1AA]">

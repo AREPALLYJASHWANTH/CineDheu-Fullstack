@@ -136,7 +136,7 @@ export default function AdminDashboardPage() {
           </div>
         </Card>
 
-        <Card className="space-y-1">
+        <Card className="min-w-0 space-y-1">
           <div className="flex items-center justify-between text-xs text-[#A1A1AA]">
             <span>Registered Users</span>
             <Users className="h-4 w-4 text-[#10B981]" />
@@ -147,7 +147,7 @@ export default function AdminDashboardPage() {
           </div>
         </Card>
 
-        <Card className="vip-gold-card space-y-1">
+        <Card className="vip-gold-card min-w-0 space-y-1">
           <div className="flex items-center justify-between text-xs text-[#FBBF24]">
             <span>VIP Members &amp; Revenue</span>
             <Crown className="h-4 w-4" />
@@ -158,7 +158,7 @@ export default function AdminDashboardPage() {
           </div>
         </Card>
 
-        <Card className="space-y-1">
+        <Card className="min-w-0 space-y-1">
           <div className="flex items-center justify-between text-xs text-[#A1A1AA]">
             <span>Moderation &amp; AI</span>
             <MessageSquare className="h-4 w-4 text-[#F59E0B]" />

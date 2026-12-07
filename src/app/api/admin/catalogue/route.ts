@@ -324,31 +324,29 @@ export async function PATCH(request: NextRequest) {
       await fsRestCreateDoc("catalogueOverrides", { ...parsed.data, updatedAt: nowIso, updatedBy: authRes.actor.uid }, token, id);
     });
     if (parsed.data.accessLevel || parsed.data.vipSeasonNumbers || parsed.data.vipEpisodeIds) {
+      const entPatch: Record<string, unknown> = {
+        contentId: id,
+        contentUrl: parsed.data.contentUrl,
+        contentType: parsed.data.type === "series" ? "series" : "movie",
+        updatedAt: nowIso,
+        updatedBy: authRes.actor.uid
+      };
+      if (parsed.data.accessLevel) entPatch.accessLevel = parsed.data.accessLevel;
+      if (parsed.data.vipSeasonNumbers) entPatch.vipSeasonNumbers = parsed.data.vipSeasonNumbers;
+      if (parsed.data.vipEpisodeIds) entPatch.vipEpisodeIds = parsed.data.vipEpisodeIds;
+
       await fsRestPatchDoc(
         `contentEntitlements/${id}`,
-        {
-          contentId: id,
-          contentUrl: parsed.data.contentUrl,
-          contentType: parsed.data.type === "series" ? "series" : "movie",
-          accessLevel: parsed.data.accessLevel || "free",
-          vipSeasonNumbers: parsed.data.vipSeasonNumbers || [],
-          vipEpisodeIds: parsed.data.vipEpisodeIds || [],
-          updatedAt: nowIso,
-          updatedBy: authRes.actor.uid
-        },
+        entPatch,
         token
       ).catch(async () => {
         await fsRestCreateDoc(
           "contentEntitlements",
           {
-            contentId: id,
-            contentUrl: parsed.data.contentUrl,
-            contentType: parsed.data.type === "series" ? "series" : "movie",
-            accessLevel: parsed.data.accessLevel || "free",
-            vipSeasonNumbers: parsed.data.vipSeasonNumbers || [],
-            vipEpisodeIds: parsed.data.vipEpisodeIds || [],
-            updatedAt: nowIso,
-            updatedBy: authRes.actor.uid
+            accessLevel: "free",
+            vipSeasonNumbers: [],
+            vipEpisodeIds: [],
+            ...entPatch
           },
           token,
           id
@@ -439,32 +437,34 @@ export async function PATCH(request: NextRequest) {
   );
 
   if (parsed.data.accessLevel || parsed.data.vipSeasonNumbers || parsed.data.vipEpisodeIds) {
-    await db
-      .collection("contentEntitlements")
-      .doc(id)
-      .set(
-        {
-          contentId: id,
-          contentUrl: parsed.data.contentUrl,
-          contentType: parsed.data.type === "series" ? "series" : "movie",
-          accessLevel: parsed.data.accessLevel || before?.accessLevel || "free",
-          vipSeasonNumbers: parsed.data.vipSeasonNumbers || before?.vipSeasonNumbers || [],
-          vipEpisodeIds: parsed.data.vipEpisodeIds || before?.vipEpisodeIds || [],
-          updatedAt: FieldValue.serverTimestamp(),
-          updatedBy: authRes.actor.uid
-        },
-        { merge: true }
-      );
+    const entRef = db.collection("contentEntitlements").doc(id);
+    const entBefore = (await entRef.get()).data() || null;
+    const nextAccessLevel = parsed.data.accessLevel || entBefore?.accessLevel || before?.accessLevel || "free";
+    const nextSeasons = parsed.data.vipSeasonNumbers ?? entBefore?.vipSeasonNumbers ?? [];
+    const nextEpisodes = parsed.data.vipEpisodeIds ?? entBefore?.vipEpisodeIds ?? [];
+    await entRef.set(
+      {
+        contentId: id,
+        contentUrl: parsed.data.contentUrl,
+        contentType: parsed.data.type === "series" ? "series" : "movie",
+        accessLevel: nextAccessLevel,
+        vipSeasonNumbers: nextSeasons,
+        vipEpisodeIds: nextEpisodes,
+        updatedAt: FieldValue.serverTimestamp(),
+        updatedBy: authRes.actor.uid
+      },
+      { merge: true }
+    );
     await writeVipAudit(db, {
       actorUid: authRes.actor.uid,
       actorEmail: authRes.actor.email,
       action: "vip.content.entitlement",
       entity: parsed.data.contentUrl,
-      before: { accessLevel: before?.accessLevel || "free" },
+      before: { accessLevel: entBefore?.accessLevel || before?.accessLevel || "free" },
       after: {
-        accessLevel: parsed.data.accessLevel || before?.accessLevel || "free",
-        vipSeasonNumbers: parsed.data.vipSeasonNumbers || [],
-        vipEpisodeIds: parsed.data.vipEpisodeIds || []
+        accessLevel: nextAccessLevel,
+        vipSeasonNumbers: nextSeasons,
+        vipEpisodeIds: nextEpisodes
       }
     });
   }

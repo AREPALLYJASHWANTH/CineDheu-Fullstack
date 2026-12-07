@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { sendEmailVerification, updateProfile } from "firebase/auth";
 import { getToken } from "firebase/messaging";
@@ -18,6 +18,21 @@ export default function AccountPage() {
   const [displayName, setDisplayName] = useState(user?.displayName || "");
   const [savingName, setSavingName] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
+  const [devices, setDevices] = useState<Array<{ installationId: string; platform?: string; updatedAt?: string }>>([]);
+
+  useEffect(() => {
+    setDisplayName(user?.displayName || "");
+  }, [user?.displayName]);
+
+  useEffect(() => {
+    if (!user) return;
+    authFetch("/api/user/devices", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (Array.isArray(j?.devices)) setDevices(j.devices);
+      })
+      .catch(() => {});
+  }, [user, authFetch]);
 
   if (!user) {
     return (
@@ -44,11 +59,15 @@ export default function AccountPage() {
     setSavingName(true);
     try {
       await updateProfile(user, { displayName: trimmed });
-      await authFetch("/api/user/profile", {
+      const res = await authFetch("/api/user/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ displayName: trimmed })
       });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        throw new Error(json?.error?.message || "Failed to save display name on server.");
+      }
       await refreshSessionAndVip();
       toast.success("Display name updated");
     } catch (err) {
@@ -159,8 +178,12 @@ export default function AccountPage() {
                   size="sm"
                   variant="secondary"
                   onClick={async () => {
-                    await sendEmailVerification(user);
-                    toast.success("Verification email sent.");
+                    try {
+                      await sendEmailVerification(user);
+                      toast.success("Verification email sent.");
+                    } catch (err) {
+                      toast.error(err instanceof Error ? err.message : "Could not send verification email.");
+                    }
                   }}
                 >
                   <Send className="h-3.5 w-3.5" /> Verify Email
@@ -170,9 +193,12 @@ export default function AccountPage() {
                 size="sm"
                 variant="ghost"
                 onClick={async () => {
-                  if (user.email) {
+                  if (!user.email) return;
+                  try {
                     await resetPassword(user.email);
                     toast.success("Password reset link sent.");
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : "Could not send password reset email.");
                   }
                 }}
               >
@@ -270,14 +296,51 @@ export default function AccountPage() {
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => {
-                navigator.clipboard?.writeText(user.uid);
-                toast.success("UID copied");
+              onClick={async () => {
+                try {
+                  await navigator.clipboard?.writeText(user.uid);
+                  toast.success("UID copied");
+                } catch {
+                  toast.error("Clipboard copy unavailable.");
+                }
               }}
             >
               <Copy className="h-3.5 w-3.5" /> Copy UID
             </Button>
           </Card>
+
+          {devices.length > 0 && (
+            <Card className="space-y-2.5">
+              <h2 className="font-display text-sm font-bold text-white">Registered Push Devices ({devices.length})</h2>
+              <div className="space-y-2">
+                {devices.map((d) => (
+                  <div key={d.installationId} className="flex items-center justify-between gap-2 rounded-xl bg-[#181B25] p-2.5 text-xs">
+                    <div className="min-w-0">
+                      <div className="truncate font-semibold uppercase text-white">{d.platform || "web"}</div>
+                      <div className="truncate font-mono text-[10px] text-[#71717A]">{d.installationId}</div>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={async () => {
+                        const r = await authFetch(`/api/user/devices/${encodeURIComponent(d.installationId)}`, {
+                          method: "DELETE"
+                        }).catch(() => null);
+                        if (r?.ok) {
+                          setDevices((prev) => prev.filter((x) => x.installationId !== d.installationId));
+                          toast.success("Device removed");
+                        } else {
+                          toast.error("Could not remove device.");
+                        }
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
         </aside>
       </div>
     </div>

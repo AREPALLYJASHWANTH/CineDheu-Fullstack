@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
           const initial = {
             uid,
             email: authRes.actor.email,
-            displayName: authRes.actor.email.split("@")[0] || "CineDheu member",
+            displayName: authRes.actor.email.split("@")[0] || "NovaFilm member",
             photoURL: "",
             role: "user",
             accountStatus: "active",
@@ -72,7 +72,7 @@ export async function GET(request: NextRequest) {
     const initial = {
       uid: authRes.actor.uid,
       email: authRes.actor.email,
-      displayName: authRes.actor.email.split("@")[0] || "CineDheu member",
+      displayName: authRes.actor.email.split("@")[0] || "NovaFilm member",
       photoURL: "",
       role: authRes.actor.role,
       accountStatus: "active",

@@ -50,7 +50,7 @@ export async function PATCH(
   );
 
   try {
-    await auth.updateUser(uid, { disabled: parsed.data.accountStatus === "disabled" });
+    await auth.updateUser(uid, { disabled: parsed.data.accountStatus !== "active" });
     if (parsed.data.accountStatus !== "active") {
       await auth.revokeRefreshTokens(uid);
     }

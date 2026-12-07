@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
     const hiddenLangs = new Set(cfg.hiddenLanguages);
 
     const sections = home.sections
-      .filter((s) => !hiddenSec.has(s.id))
+      .filter((s) => !hiddenSec.has(s.id) && !hiddenSec.has(s.title))
       .map((s) => {
         const secVip = vipCategories.has(s.title.toLowerCase()) || vipCategories.has(s.id.toLowerCase());
         return {
@@ -67,18 +67,23 @@ export async function GET(request: NextRequest) {
       .sort((a, b) => orderIdx(cfg.sectionOrder, a.id) - orderIdx(cfg.sectionOrder, b.id));
 
     if (itemRules.customItems.length) {
-      sections.unshift({
-        id: "cinedheu-curated",
-        title: "CineDheu Curated",
-        viewMore: "",
-        count: itemRules.customItems.length,
-        items: itemRules.customItems,
-        accessLevel: "free"
-      });
+      const decoratedCustom = itemRules.customItems
+        .map((item) => decorateCatalogueItem(item, itemRules))
+        .filter((x): x is CatalogueItem => x !== null);
+      if (decoratedCustom.length > 0) {
+        sections.unshift({
+          id: "cinedheu-curated",
+          title: "NovaFilm Curated",
+          viewMore: "",
+          count: decoratedCustom.length,
+          items: decoratedCustom,
+          accessLevel: "free"
+        });
+      }
     }
 
     const ottPlatforms = home.ottPlatforms
-      .filter((p) => !hiddenOtt.has(p.slug))
+      .filter((p) => !hiddenOtt.has(p.slug) && !hiddenOtt.has(p.name))
       .map((p) => ({
         ...p,
         accessLevel: (vipCategories.has(p.slug.toLowerCase()) || vipCategories.has(p.name.toLowerCase())

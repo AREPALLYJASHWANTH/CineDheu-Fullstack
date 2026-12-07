@@ -70,14 +70,19 @@ function applyHomeRules(home: HomeResponse, rules?: AppConfigVisibilityRules | n
     .sort((a, b) => orderIdx(rules.sectionOrder, a.id) - orderIdx(rules.sectionOrder, b.id));
 
   if (rules.itemRules?.customItems?.length) {
-    sections.unshift({
-      id: "cinedheu-curated",
-      title: "CineDheu Curated",
-      viewMore: "",
-      count: rules.itemRules.customItems.length,
-      items: rules.itemRules.customItems,
-      accessLevel: "free"
-    });
+    const decoratedCustom = rules.itemRules.customItems
+      .map((it) => decorateCatalogueItem(it, rules.itemRules))
+      .filter((x): x is CatalogueItem => x !== null);
+    if (decoratedCustom.length > 0) {
+      sections.unshift({
+        id: "cinedheu-curated",
+        title: "NovaFilm Curated",
+        viewMore: "",
+        count: decoratedCustom.length,
+        items: decoratedCustom,
+        accessLevel: "free"
+      });
+    }
   }
 
   const ottPlatforms = home.ottPlatforms
@@ -248,10 +253,12 @@ export async function fetchSearchWithFallback(
 export async function fetchStreamsWithFallback(
   fetcher: SimpleFetcher,
   contentUrl: string,
-  ep = "0"
+  ep = "0",
+  season?: string
 ): Promise<StreamsResponse & { accessLevel?: "free" | "vip_only"; vipLocked?: boolean }> {
+  const seasonPart = season ? `&season=${encodeURIComponent(season)}` : "";
   const res = await fetcher(
-    `/api/catalogue/streams?url=${encodeURIComponent(contentUrl)}&ep=${encodeURIComponent(ep)}`
+    `/api/catalogue/streams?url=${encodeURIComponent(contentUrl)}&ep=${encodeURIComponent(ep)}${seasonPart}`
   );
   const json = await res.json().catch(() => ({}));
 

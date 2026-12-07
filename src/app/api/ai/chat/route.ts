@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { FieldValue } from "firebase-admin/firestore";
 import { AI_WORKER_URL } from "@/lib/constants";
-import { enforceMaintenanceGate, getPublicAppConfig } from "@/services/maintenance";
+import { enforceCatalogueAccessGate, getPublicAppConfig } from "@/services/maintenance";
 import { checkRateLimit, getClientIp, jsonError } from "@/lib/auth/server";
 import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 
@@ -14,7 +14,7 @@ const AiChatSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
-  const maint = await enforceMaintenanceGate(request);
+  const maint = await enforceCatalogueAccessGate(request);
   if (maint) return maint;
 
   const cfg = await getPublicAppConfig();

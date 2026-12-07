@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { jsonError, resolveActorFromRequest } from "@/lib/auth/server";
+import { requireAdmin, jsonError } from "@/lib/auth/server";
 import { getAdminAuth, getAdminDb, getAdminMessaging, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import { runVipExpirySweep } from "@/services/vip/entitlements";
 
@@ -13,11 +13,8 @@ export async function POST(request: NextRequest) {
     crypto.timingSafeEqual(Buffer.from(cronSecret), Buffer.from(suppliedSecret));
 
   if (!hasValidCronSecret) {
-    const { actor, error } = await resolveActorFromRequest(request);
-    if (error) return error;
-    if (!actor?.isAdmin) {
-      return jsonError("PERMISSION_DENIED", "Admin privilege or valid CRON_SECRET is required.", 403);
-    }
+    const authRes = await requireAdmin(request, { requireCsrfForCookie: true });
+    if (authRes.error) return authRes.error;
   }
 
   if (!isFirebaseAdminConfigured()) {

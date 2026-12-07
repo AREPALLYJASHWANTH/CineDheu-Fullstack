@@ -19,8 +19,9 @@ function WatchInner() {
   const params = useSearchParams();
   const contentUrl = params.get("url") || "";
   const ep = params.get("ep") || "0";
+  const seasonParam = params.get("season") || undefined;
   const titleParam = params.get("title") || "";
-  const { user, authFetch } = useAuth();
+  const { user, appConfig, authFetch } = useAuth();
 
   const [loading, setLoading] = useState(true);
   const [streams, setStreams] = useState<StreamsResponse | null>(null);
@@ -39,7 +40,7 @@ function WatchInner() {
     setVipBlockedReason(null);
     try {
       const [stJson, epJson] = await Promise.all([
-        fetchStreamsWithFallback(authFetch, contentUrl, ep),
+        fetchStreamsWithFallback(authFetch, contentUrl, ep, seasonParam),
         ep && ep !== "0"
           ? fetchEpisodesWithFallback(authFetch, contentUrl).catch(() => null)
           : Promise.resolve(null)
@@ -63,7 +64,7 @@ function WatchInner() {
   useEffect(() => {
     loadStreams();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contentUrl, ep, user?.uid]);
+  }, [contentUrl, ep, seasonParam, user?.uid]);
 
   if (loading) {
     return <div className="aspect-video w-full animate-pulse rounded-2xl bg-[#11131A]" />;
@@ -118,7 +119,7 @@ function WatchInner() {
                 {flatEpisodes.map((e) => (
                   <Link
                     key={e.id}
-                    href={`/watch?url=${encodeURIComponent(contentUrl)}&ep=${encodeURIComponent(e.id)}&title=${encodeURIComponent(displayTitle)}`}
+                    href={`/watch?url=${encodeURIComponent(contentUrl)}&ep=${encodeURIComponent(e.id)}${e.season ? `&season=${encodeURIComponent(e.season)}` : ""}&title=${encodeURIComponent(displayTitle)}`}
                     className={`flex items-center justify-between rounded-xl border p-2.5 text-xs ${
                       e.id === ep
                         ? "border-[#E50936] bg-[#E50936]/15 text-white"
@@ -135,7 +136,7 @@ function WatchInner() {
         </div>
 
         <aside className="space-y-4">
-          {streams.downloads.length > 0 && (
+          {streams.downloads.length > 0 && appConfig?.featureFlags?.downloadsEnabled !== false && (
             <div className="rounded-2xl border border-white/10 bg-[#11131A] p-5">
               <h3 className="mb-3 font-display text-sm font-bold text-white">Downloads</h3>
               <div className="space-y-2">

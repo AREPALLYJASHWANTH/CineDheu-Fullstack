@@ -69,7 +69,8 @@ export function AuthModal() {
     }
   };
 
-  const googleEnabled = appConfig?.featureFlags?.googleSignInEnabled !== false;
+  const googleEnabled = Boolean(appConfig?.featureFlags?.googleSignInEnabled);
+  const guestAllowed = appConfig?.featureFlags?.guestBrowsing !== false;
 
   return (
     <>
@@ -223,17 +224,19 @@ export function AuthModal() {
               </>
             )}
 
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                closeAuthModal();
-                toast.info("Continuing as Guest (read-only browsing).");
-              }}
-              className="mt-2 w-full"
-            >
-              <Compass className="h-4 w-4" /> Continue as Guest
-            </Button>
+            {guestAllowed && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  closeAuthModal();
+                  toast.info("Continuing as Guest (read-only browsing).");
+                }}
+                className="mt-2 w-full"
+              >
+                <Compass className="h-4 w-4" /> Continue as Guest
+              </Button>
+            )}
           </>
         )}
       </Modal>

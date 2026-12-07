@@ -13,7 +13,7 @@ interface ChatMessage {
 }
 
 export function DheuAiWidget() {
-  const { appConfig } = useAuth();
+  const { user, authResolved, isAdmin, maintenanceActive, appConfig } = useAuth();
   const [open, setOpen] = useState(false);
   const [language, setLanguage] = useState<"en" | "bn">("en");
   const [input, setInput] = useState("");
@@ -26,7 +26,10 @@ export function DheuAiWidget() {
     }
   ]);
 
-  if (appConfig?.featureFlags?.aiEnabled === false) return null;
+  const guestBlocked = authResolved && !user && appConfig?.featureFlags?.guestBrowsing === false;
+  if (appConfig?.featureFlags?.aiEnabled === false || (maintenanceActive && !isAdmin) || guestBlocked) {
+    return null;
+  }
 
   const sendMessage = async (textOverride?: string) => {
     const msg = (textOverride ?? input).trim();

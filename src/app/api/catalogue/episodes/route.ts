@@ -4,7 +4,7 @@ import { fetchEpisodesCatalogue, isUpstreamWafOrTransient, UpstreamApiError } fr
 import { jsonError, resolveActorFromRequest } from "@/lib/auth/server";
 import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import { checkContentEntitlement } from "@/services/vip/entitlements";
-import { normalizeUrl } from "@/lib/utils";
+import { hashString, normalizeUrl } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -64,6 +64,24 @@ export async function GET(request: NextRequest) {
         },
         { status: 200 }
       );
+    }
+
+    if (db) {
+      const entSnap = await db.collection("contentEntitlements").doc(hashString(url)).get().catch(() => null);
+      const entData = entSnap?.exists ? entSnap.data() || {} : null;
+      const vipSeasonSet = new Set(Array.isArray(entData?.vipSeasonNumbers) ? entData.vipSeasonNumbers.map(String) : []);
+      const vipEpSet = new Set(Array.isArray(entData?.vipEpisodeIds) ? entData.vipEpisodeIds.map(String) : []);
+      if (vipSeasonSet.size || vipEpSet.size) {
+        const markEp = (ep: (typeof epRes.data.episodes)[0]) => {
+          const epVip = (ep.season && vipSeasonSet.has(String(ep.season))) || vipEpSet.has(String(ep.id));
+          return epVip ? { ...ep, accessLevel: "vip_only" as const } : ep;
+        };
+        epRes.data.seasons = epRes.data.seasons.map((s) => ({
+          ...s,
+          episodes: s.episodes.map(markEp)
+        }));
+        epRes.data.episodes = epRes.data.episodes.map(markEp);
+      }
     }
 
     return NextResponse.json({

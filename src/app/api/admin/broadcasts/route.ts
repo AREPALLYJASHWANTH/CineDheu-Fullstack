@@ -126,14 +126,22 @@ export async function POST(request: NextRequest) {
   });
 
   if (data.publishImmediately && !data.scheduledFor) {
-    const pubRes = await publishBroadcastById(
-      db,
-      getAdminMessaging(),
-      docId,
-      { uid: authRes.actor.uid, email: authRes.actor.email },
-      cfg.allowedDownloadHosts
-    );
-    return NextResponse.json(pubRes);
+    try {
+      const pubRes = await publishBroadcastById(
+        db,
+        getAdminMessaging(),
+        docId,
+        { uid: authRes.actor.uid, email: authRes.actor.email },
+        cfg.allowedDownloadHosts
+      );
+      return NextResponse.json(pubRes);
+    } catch (err) {
+      return jsonError(
+        "PUBLISH_ERROR",
+        err instanceof Error ? err.message : "Failed to publish broadcast.",
+        422
+      );
+    }
   }
 
   return NextResponse.json({ ok: true, id: docId, status: initialStatus });

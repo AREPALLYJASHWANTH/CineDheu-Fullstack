@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -44,6 +44,27 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
 
   const [searchQuery, setSearchQuery] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (e: MouseEvent | TouchEvent) => {
+      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("touchstart", onPointerDown);
+    document.addEventListener("keydown", onEsc);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("touchstart", onPointerDown);
+      document.removeEventListener("keydown", onEsc);
+    };
+  }, [menuOpen]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -85,7 +106,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
   return (
     <div className="flex min-h-screen flex-col">
       {viewAsUser && role === "admin" && (
-        <div className="flex items-center justify-between gap-3 border-b border-[#F59E0B]/30 bg-[#F59E0B]/15 px-4 py-2 text-xs text-[#FCD34D]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F59E0B]/30 bg-[#F59E0B]/15 px-4 py-2 text-xs text-[#FCD34D]">
           <div className="flex items-center gap-2">
             <Eye className="h-4 w-4" />
             <span>
@@ -205,7 +226,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
               )}
             </Link>
 
-            <div className="relative">
+            <div ref={menuContainerRef} className="relative">
               <button
                 type="button"
                 onClick={() => setMenuOpen((o) => !o)}

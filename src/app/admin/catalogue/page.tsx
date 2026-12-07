@@ -10,7 +10,7 @@ import {
   type ColumnDef,
   type SortingState
 } from "@tanstack/react-table";
-import { ArrowUpDown, Crown, Download, Edit, EyeOff, Plus, RefreshCw, Star, Upload } from "lucide-react";
+import { ArrowUpDown, Crown, Download, Edit, EyeOff, Plus, RefreshCw, Sparkles, Star, Trash2, Upload } from "lucide-react";
 import { useAuth } from "@/lib/client/auth-context";
 import { dedupeByLink, type CatalogueItem } from "@/lib/schemas/catalogue";
 import { fetchHomeWithFallback } from "@/lib/client/catalogue-fetch";
@@ -58,28 +58,32 @@ export default function AdminCataloguePage() {
       }
 
       const merged: AdminCatalogueRow[] = [
-        ...(json.customItems || []).map((c: any) => ({
-          id: c.id,
-          title: c.title,
-          link: c.link,
-          image: c.poster || c.image || "",
-          backdrop: c.backdrop || "",
-          type: c.type || "movie",
-          quality: c.quality || "",
-          language: c.language || "",
-          views: "",
-          uploadTime: "",
-          isPinned: Boolean(c.pinned),
-          seasonTag: "",
-          episodeTag: "",
-          rating: c.rating || "",
-          source: "CineDheu",
-          synopsis: c.synopsis || "",
-          isCustom: true,
-          isVipOnly: c.accessLevel === "vip_only" || ent[c.link]?.accessLevel === "vip_only",
-          isFeatured: Boolean(c.featured),
-          isHidden: Boolean(c.hidden)
-        })),
+        ...(json.customItems || []).map((c: any) => {
+          const o = ov[c.link] || {};
+          const e = ent[c.link] || {};
+          return {
+            id: c.id,
+            title: o.title || c.title,
+            link: c.link,
+            image: o.poster || c.poster || c.image || "",
+            backdrop: o.backdrop || c.backdrop || "",
+            type: o.type || c.type || "movie",
+            quality: o.quality || c.quality || "",
+            language: o.language || c.language || "",
+            views: "",
+            uploadTime: "",
+            isPinned: Boolean(o.pinned ?? c.pinned),
+            seasonTag: "",
+            episodeTag: "",
+            rating: o.rating || c.rating || "",
+            source: "NovaFilm",
+            synopsis: o.synopsis || c.synopsis || "",
+            isCustom: true,
+            isVipOnly: (o.accessLevel || e.accessLevel || c.accessLevel) === "vip_only",
+            isFeatured: Boolean(o.featured ?? c.featured),
+            isHidden: Boolean(o.hidden ?? c.hidden)
+          };
+        }),
         ...sourceItems.map((i: CatalogueItem) => {
           const o = ov[i.link] || {};
           const e = ent[i.link] || {};
@@ -128,19 +132,23 @@ export default function AdminCataloguePage() {
       toast.warning("Select at least one title first.");
       return;
     }
-    const res = await authFetch("/api/admin/catalogue", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ links, action })
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      toast.error(json?.error?.message || "Bulk update failed.");
-      return;
+    try {
+      const res = await authFetch("/api/admin/catalogue", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ links, action })
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json?.error?.message || "Bulk update failed.");
+        return;
+      }
+      toast.success(`Updated ${links.length} titles (${action})`);
+      setSelectedLinks({});
+      await loadCatalogue();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Bulk update failed.");
     }
-    toast.success(`Updated ${links.length} titles (${action})`);
-    setSelectedLinks({});
-    await loadCatalogue();
   };
 
   const quickToggle = async (row: AdminCatalogueRow, field: "featured" | "hidden" | "vip") => {
@@ -150,18 +158,40 @@ export default function AdminCataloguePage() {
         : field === "featured"
           ? { contentUrl: row.link, featured: !row.isFeatured }
           : { contentUrl: row.link, hidden: !row.isHidden };
-    const res = await authFetch("/api/admin/catalogue", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      toast.error(json?.error?.message || "Update failed.");
-      return;
+    try {
+      const res = await authFetch("/api/admin/catalogue", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json?.error?.message || "Update failed.");
+        return;
+      }
+      toast.success("Catalogue updated");
+      await loadCatalogue();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Update failed.");
     }
-    toast.success("Catalogue updated");
-    await loadCatalogue();
+  };
+
+  const deleteCustomTitle = async (row: AdminCatalogueRow) => {
+    if (!window.confirm(`Delete custom title "${row.title}" permanently?`)) return;
+    try {
+      const res = await authFetch(`/api/admin/catalogue?url=${encodeURIComponent(row.link)}`, {
+        method: "DELETE"
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(json?.error?.message || "Delete failed.");
+        return;
+      }
+      toast.success("Custom title deleted");
+      await loadCatalogue();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Delete failed.");
+    }
   };
 
   const columns: ColumnDef<AdminCatalogueRow>[] = [
@@ -171,6 +201,7 @@ export default function AdminCataloguePage() {
         <input
           type="checkbox"
           aria-label="Select all visible"
+          checked={filteredRows.length > 0 && filteredRows.every((r) => Boolean(selectedLinks[r.link]))}
           onChange={(e) => {
             const next: Record<string, boolean> = {};
             if (e.target.checked) filteredRows.forEach((r) => (next[r.link] = true));
@@ -260,6 +291,16 @@ export default function AdminCataloguePage() {
           >
             <EyeOff className={`h-3.5 w-3.5 ${row.original.isHidden ? "text-[#EF4444]" : ""}`} />
           </Button>
+          {row.original.isCustom && (
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() => deleteCustomTitle(row.original)}
+              title="Delete Custom Title"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          )}
         </div>
       )
     }
@@ -280,7 +321,7 @@ export default function AdminCataloguePage() {
   if (error) return <ErrorBanner title="Catalogue error" message={error} onRetry={loadCatalogue} />;
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-white">Catalogue &amp; VIP Tagging</h1>
@@ -299,12 +340,27 @@ export default function AdminCataloguePage() {
             size="sm"
             variant="secondary"
             onClick={() => {
-              const blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
+              const exportable = rows.map((r) => ({
+                title: r.title,
+                link: r.link,
+                poster: r.image,
+                backdrop: r.backdrop || "",
+                type: r.type,
+                quality: r.quality || "",
+                language: r.language || "",
+                rating: r.rating || "",
+                synopsis: r.synopsis || "",
+                accessLevel: r.isVipOnly ? "vip_only" : "free",
+                featured: Boolean(r.isFeatured),
+                pinned: Boolean(r.isPinned)
+              }));
+              const blob = new Blob([JSON.stringify(exportable, null, 2)], { type: "application/json" });
               const u = URL.createObjectURL(blob);
               const a = document.createElement("a");
               a.href = u;
-              a.download = `cinedheu-catalogue-${new Date().toISOString().slice(0, 10)}.json`;
+              a.download = `novafilm-catalogue-${new Date().toISOString().slice(0, 10)}.json`;
               a.click();
+              URL.revokeObjectURL(u);
               toast.success("Catalogue exported");
             }}
           >
@@ -481,6 +537,32 @@ function TitleEditorModal({
   const [pinned, setPinned] = useState(Boolean(existingOverride.pinned ?? row.isPinned));
   const [hidden, setHidden] = useState(Boolean(existingOverride.hidden ?? row.isHidden));
   const [saving, setSaving] = useState(false);
+  const [lookingUpTmdb, setLookingUpTmdb] = useState(false);
+
+  const lookupTmdb = async () => {
+    const q = title.trim();
+    if (!q) return;
+    setLookingUpTmdb(true);
+    try {
+      const normalizedType = type === "series" || type === "natok" || type === "anime" ? "series" : "movie";
+      const res = await authFetch(`/api/tmdb?query=${encodeURIComponent(q)}&type=${normalizedType}`);
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error?.message || "TMDb lookup failed.");
+      if (json.status === "NOT_FOUND" || json.status === "UNCONFIGURED") {
+        toast.info(json.status === "UNCONFIGURED" ? "TMDb API key not configured on server." : "No TMDb match found.");
+        return;
+      }
+      if (json.posterUrl && !poster) setPoster(json.posterUrl);
+      if (json.backdropUrl) setBackdrop(json.backdropUrl);
+      if (json.tmdbRating) setRating(String(json.tmdbRating));
+      if (json.overview && !synopsis) setSynopsis(json.overview);
+      toast.success("TMDb metadata filled");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "TMDb lookup failed.");
+    } finally {
+      setLookingUpTmdb(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -584,9 +666,14 @@ function TitleEditorModal({
           <label className="flex items-center gap-2"><input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} /> Hidden</label>
         </div>
 
-        <div className="flex justify-end gap-2 pt-2">
-          <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-          <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save Changes"}</Button>
+        <div className="flex flex-wrap justify-between gap-2 pt-2">
+          <Button type="button" size="sm" variant="secondary" disabled={lookingUpTmdb} onClick={lookupTmdb}>
+            <Sparkles className="h-3.5 w-3.5" /> {lookingUpTmdb ? "Searching TMDb…" : "TMDb Lookup"}
+          </Button>
+          <div className="flex gap-2">
+            <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+            <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save Changes"}</Button>
+          </div>
         </div>
       </form>
     </Modal>

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   Bell,
   CalendarClock,
@@ -57,7 +58,8 @@ type DeliverySummary = {
   publishedAt: string | null;
 };
 
-export default function AdminBroadcastsPage() {
+function AdminBroadcastsInner() {
+  const searchParams = useSearchParams();
   const { authFetch } = useAuth();
   const [broadcasts, setBroadcasts] = useState<BroadcastItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -100,6 +102,25 @@ export default function AdminBroadcastsPage() {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const t = searchParams.get("title");
+    const ver = searchParams.get("version");
+    const ch = searchParams.get("channel");
+    const dl = searchParams.get("downloadUrl");
+    if (t || ver || dl) {
+      setForm((prev) => ({
+        ...prev,
+        type: "app_update",
+        title: t || prev.title,
+        version: ver || prev.version,
+        channel: ch === "stable" || ch === "beta" ? ch : prev.channel,
+        downloadUrl: dl || prev.downloadUrl,
+        message: prev.message || (ver ? `NovaFilm ${ver} is now available with performance and stability improvements.` : prev.message)
+      }));
+      setComposerOpen(true);
+    }
+  }, [searchParams]);
 
   const createBroadcast = async (publishImmediately: boolean) => {
     if (!form.title.trim() || !form.message.trim()) {
@@ -226,7 +247,7 @@ export default function AdminBroadcastsPage() {
   if (error) return <ErrorBanner title="Broadcasts error" message={error} onRetry={load} />;
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-white">
@@ -273,8 +294,8 @@ export default function AdminBroadcastsPage() {
                     <Badge>{b.audience}</Badge>
                     {b.version ? <Badge tone="green">v{b.version} {b.channel}</Badge> : null}
                   </div>
-                  <h3 className="text-base font-bold text-white">{b.title}</h3>
-                  <p className="text-xs leading-relaxed text-[#A1A1AA]">{b.message}</p>
+                  <h3 className="break-words text-base font-bold text-white">{b.title}</h3>
+                  <p className="break-words text-xs leading-relaxed text-[#A1A1AA]">{b.message}</p>
                   {b.downloadUrl ? (
                     <p className="truncate text-[11px] text-[#60A5FA]">Download: {b.downloadUrl}</p>
                   ) : null}
@@ -381,7 +402,7 @@ export default function AdminBroadcastsPage() {
               maxLength={120}
               value={form.title}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
-              placeholder="e.g., CineDheu v1.1.0 Update Available"
+              placeholder="e.g., NovaFilm v1.1.0 Update Available"
               className="w-full rounded-xl border border-white/15 bg-[#0A0A0D] px-3 py-2 text-sm text-white outline-none focus:border-[#E50936]"
             />
           </div>
@@ -510,7 +531,7 @@ export default function AdminBroadcastsPage() {
           <div className="rounded-2xl border border-white/15 bg-[#0A0A0D] p-4 shadow-xl">
             <div className="mb-2 flex items-center justify-between text-[11px] text-[#A1A1AA]">
               <span className="inline-flex items-center gap-1.5 font-semibold text-white">
-                <Bell className="h-3.5 w-3.5 text-[#E50936]" /> CineDheu • Just now
+                <Bell className="h-3.5 w-3.5 text-[#E50936]" /> NovaFilm • Just now
               </span>
               <Badge tone="primary">{form.type}</Badge>
             </div>
@@ -565,5 +586,13 @@ export default function AdminBroadcastsPage() {
         )}
       </Modal>
     </div>
+  );
+}
+
+export default function AdminBroadcastsPage() {
+  return (
+    <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-[#11131A]" />}>
+      <AdminBroadcastsInner />
+    </Suspense>
   );
 }

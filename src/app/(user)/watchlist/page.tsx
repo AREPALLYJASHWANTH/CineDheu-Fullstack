@@ -102,7 +102,7 @@ export default function WatchlistPage() {
       {items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-white/15 bg-[#11131A] p-10 text-center">
           <p className="text-sm font-bold text-white">Your watchlist is empty</p>
-          <p className="mt-1 text-xs text-[#71717A]">Tap + on any movie or series card to add it here.</p>
+          <p className="mt-1 text-xs text-[#71717A]">Tap the bookmark icon on any movie or series card to add it here.</p>
           <Link href="/browse" className="mt-4 inline-block">
             <Button size="sm">Browse Catalogue</Button>
           </Link>

@@ -13,6 +13,7 @@ export default function AdminPlatformsPage() {
   const [ott, setOtt] = useState<DiscoveryManageRow[]>([]);
   const [genres, setGenres] = useState<DiscoveryManageRow[]>([]);
   const [languages, setLanguages] = useState<DiscoveryManageRow[]>([]);
+  const [allVipCats, setAllVipCats] = useState<string[]>([]);
   const [filterMode, setFilterMode] = useState<"all" | "hidden">("all");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -29,6 +30,7 @@ export default function AdminPlatformsPage() {
       let nextOtt: DiscoveryManageRow[] = json.ott || [];
       let nextGenres: DiscoveryManageRow[] = json.genres || [];
       let nextLangs: DiscoveryManageRow[] = json.languages || [];
+      setAllVipCats(Array.isArray(json.vipCategories) ? json.vipCategories : []);
 
       if (!nextOtt.length && !nextGenres.length && !nextLangs.length) {
         const home = await fetchHomeWithFallback(null, { raw: true, fetcher: authFetch }).catch(() => null);
@@ -100,7 +102,14 @@ export default function AdminPlatformsPage() {
   const save = async () => {
     setSaving(true);
     try {
+      const managedLower = new Set([
+        ...ott.flatMap((x) => [x.slug, x.name].filter(Boolean).map((v) => String(v).toLowerCase())),
+        ...genres.map((x) => x.name.toLowerCase()),
+        ...languages.map((x) => x.name.toLowerCase())
+      ]);
+      const preservedOtherVipCats = allVipCats.filter((c) => !managedLower.has(c.toLowerCase()));
       const vipCategories = [
+        ...preservedOtherVipCats,
         ...ott.filter((x) => x.vipOnly).map((x) => x.slug || x.name),
         ...genres.filter((x) => x.vipOnly).map((x) => x.name),
         ...languages.filter((x) => x.vipOnly).map((x) => x.name)
@@ -155,7 +164,7 @@ export default function AdminPlatformsPage() {
       .filter(({ item }) => (filterMode === "hidden" ? !item.visible : true));
 
     return (
-      <Card className="space-y-3">
+      <Card className="min-w-0 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-base font-bold text-white">{title}</h2>
           <div className="flex items-center gap-1.5 text-[11px]">
@@ -250,7 +259,7 @@ export default function AdminPlatformsPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-white">OTT · Genres · Languages</h1>
@@ -285,7 +294,7 @@ export default function AdminPlatformsPage() {
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-3">
         {renderColumn("OTT Platforms", ott, setOtt)}
         {renderColumn("Genres", genres, setGenres)}
         {renderColumn("Languages", languages, setLanguages)}

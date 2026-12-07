@@ -63,7 +63,7 @@ export async function POST(
 
   let targetMembershipId = current?.membershipId || "";
   let notifEvent: VipNotificationEvent | null = null;
-  let planNameForNotif = current?.planName || current?.planId || "CineDheu VIP";
+  let planNameForNotif = current?.planName || current?.planId || "NovaFilm VIP";
   let expiresAtIsoForNotif = current?.expiresAt || "";
 
   if (payload.action === "grant") {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -20,10 +20,20 @@ function BrowseInner() {
   const url = searchParams.get("url") || "";
   const titleParam = searchParams.get("title") || "";
   const vipOnlyFilter = searchParams.get("vip") === "1";
+  const typeParam = searchParams.get("type");
+  const initialTypeFilter =
+    vipOnlyFilter
+      ? "vip"
+      : typeParam === "movie" || typeParam === "series" || typeParam === "vip" || typeParam === "free"
+        ? typeParam
+        : "all";
 
-  const [typeFilter, setTypeFilter] = useState<"all" | "movie" | "series" | "vip" | "free">(
-    vipOnlyFilter ? "vip" : "all"
-  );
+  const [typeFilter, setTypeFilter] = useState<"all" | "movie" | "series" | "vip" | "free">(initialTypeFilter);
+
+  useEffect(() => {
+    setTypeFilter(initialTypeFilter);
+    setPage(1);
+  }, [initialTypeFilter]);
   const [sortBy, setSortBy] = useState<"default" | "title" | "rating" | "quality">("default");
   const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(1);

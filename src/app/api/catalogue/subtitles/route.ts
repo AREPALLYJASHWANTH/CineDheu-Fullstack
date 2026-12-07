@@ -1,10 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { enforceMaintenanceGate } from "@/services/maintenance";
+import { enforceCatalogueAccessGate } from "@/services/maintenance";
 import { jsonError } from "@/lib/auth/server";
 import { normalizeUrl } from "@/lib/utils";
 
 export async function GET(request: NextRequest) {
-  const maint = await enforceMaintenanceGate(request);
+  const maint = await enforceCatalogueAccessGate(request);
   if (maint) return maint;
 
   const { searchParams } = new URL(request.url);

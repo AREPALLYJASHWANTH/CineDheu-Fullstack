@@ -215,7 +215,7 @@ export class StripePaymentAdapter implements PaymentAdapter {
     if (ctx.email) form.set("customer_email", ctx.email);
     form.set("line_items[0][price_data][currency]", ctx.plan.currency.toLowerCase());
     form.set("line_items[0][price_data][unit_amount]", String(unitAmount));
-    form.set("line_items[0][price_data][product_data][name]", `CineDheu ${ctx.plan.name}`);
+    form.set("line_items[0][price_data][product_data][name]", `NovaFilm ${ctx.plan.name}`);
     form.set("line_items[0][price_data][product_data][description]", ctx.plan.description);
     form.set("line_items[0][quantity]", "1");
     form.set("metadata[orderId]", ctx.orderId);
@@ -388,11 +388,11 @@ export class SslCommerzPaymentAdapter implements PaymentAdapter {
       fail_url: `${ctx.appBaseUrl}/vip?orderId=${encodeURIComponent(ctx.orderId)}&failed=1`,
       cancel_url: `${ctx.appBaseUrl}/vip?orderId=${encodeURIComponent(ctx.orderId)}&cancelled=1`,
       ipn_url: `${ctx.appBaseUrl}/api/webhooks/payments/sslcommerz`,
-      product_name: `CineDheu ${ctx.plan.name}`,
+      product_name: `NovaFilm ${ctx.plan.name}`,
       product_category: "VIP Membership",
       product_profile: "non-physical-goods",
       cus_name: ctx.email || ctx.uid,
-      cus_email: ctx.email || "member@cinedheu.app",
+      cus_email: ctx.email || "member@novafilm.app",
       cus_add1: "Dhaka",
       cus_city: "Dhaka",
       cus_country: "Bangladesh",
@@ -710,7 +710,7 @@ export class ZapUpiPaymentAdapter implements PaymentAdapter {
         zap_key: this.getApiKey(),
         order_id: ctx.orderId,
         amount: ctx.plan.price.toFixed(2),
-        remark: `CineDheu ${ctx.plan.name} | ${ctx.uid}`.slice(0, 120),
+        remark: `NovaFilm ${ctx.plan.name} | ${ctx.uid}`.slice(0, 120),
         success_url: `${ctx.appBaseUrl}/vip?orderId=${encodeURIComponent(ctx.orderId)}&provider=zapupi`,
         failed_url: `${ctx.appBaseUrl}/vip?orderId=${encodeURIComponent(ctx.orderId)}&failed=1`,
         webhook_url: `${ctx.appBaseUrl}/api/webhooks/payments/zapupi`

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { collection, doc, getDocs, setDoc, deleteDoc } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, setDoc, deleteDoc } from "firebase/firestore";
 import { DEFAULT_USER_PREFERENCES } from "@/lib/constants";
 import { getFirebaseClientDb } from "@/lib/firebase/client";
 import { useAuth } from "@/lib/client/auth-context";
@@ -149,12 +149,18 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     async (uid: string, merge: boolean) => {
       try {
         const db = getFirebaseClientDb();
-        const [wlSnap, progSnap] = await Promise.all([
+        const [wlSnap, progSnap, prefsSnap] = await Promise.all([
           getDocs(collection(db, "users", uid, "watchlist")),
-          getDocs(collection(db, "users", uid, "progress"))
+          getDocs(collection(db, "users", uid, "progress")),
+          getDoc(doc(db, "users", uid, "preferences", "main")).catch(() => null)
         ]);
         const remoteWl = wlSnap.docs.map((d) => d.data() as WatchlistEntry).filter((w) => w.contentUrl);
         const remoteProg = progSnap.docs.map((d) => d.data() as ProgressEntry).filter((p) => p.contentUrl);
+        if (prefsSnap?.exists()) {
+          const remotePrefs = { ...DEFAULT_USER_PREFERENCES, ...(prefsSnap.data() as Partial<UserPrefs>) };
+          setPrefs(remotePrefs);
+          safeWrite("prefs", remotePrefs);
+        }
 
         setWatchlist((localWl) => {
           const next = merge ? mergeByTimestamp(localWl, remoteWl, "stableId", "addedAt") : remoteWl.length ? remoteWl : localWl;
@@ -314,10 +320,18 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   );
 
   const clearWatchlist = useCallback(() => {
-    setWatchlist([]);
+    setWatchlist((prev) => {
+      if (user && cloudSyncEnabled) {
+        const db = getFirebaseClientDb();
+        prev.forEach((w) => {
+          deleteDoc(doc(db, "users", user.uid, "watchlist", w.stableId)).catch(() => {});
+        });
+      }
+      return [];
+    });
     safeWrite("watchlist", []);
     toast.success("Watchlist cleared");
-  }, []);
+  }, [user, cloudSyncEnabled]);
 
   const savePlaybackProgress = useCallback(
     (entry: Omit<ProgressEntry, "progressKey" | "updatedAt">) => {
@@ -355,10 +369,18 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   );
 
   const clearProgress = useCallback(() => {
-    setProgress([]);
+    setProgress((prev) => {
+      if (user && cloudSyncEnabled) {
+        const db = getFirebaseClientDb();
+        prev.forEach((p) => {
+          deleteDoc(doc(db, "users", user.uid, "progress", p.progressKey)).catch(() => {});
+        });
+      }
+      return [];
+    });
     safeWrite("progress", []);
     toast.success("Continue watching history cleared");
-  }, []);
+  }, [user, cloudSyncEnabled]);
 
   const findProgress = useCallback(
     (contentUrl: string, episodeId = "") => {
@@ -427,7 +449,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
 
   const exportBackup = useCallback(() => {
     const payload = {
-      app: "CineDheu",
+      app: "NovaFilm",
       exportedAt: new Date().toISOString(),
       watchlist,
       progress,
@@ -438,36 +460,43 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `cinedheu-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `novafilm-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast.success("Backup exported");
   }, [watchlist, progress, searchHistory, prefs]);
 
   const importBackup = useCallback(async (file: File) => {
-    const text = await file.text();
-    const data = JSON.parse(text) as Record<string, unknown>;
-    if (Array.isArray(data.watchlist)) {
-      const list = data.watchlist as WatchlistEntry[];
-      setWatchlist(list);
-      safeWrite("watchlist", list);
+    try {
+      const text = await file.text();
+      const data = JSON.parse(text) as Record<string, unknown>;
+      if (!data || typeof data !== "object") {
+        throw new Error("Invalid backup structure.");
+      }
+      if (Array.isArray(data.watchlist)) {
+        const list = data.watchlist as WatchlistEntry[];
+        setWatchlist(list);
+        safeWrite("watchlist", list);
+      }
+      if (Array.isArray(data.progress)) {
+        const prog = data.progress as ProgressEntry[];
+        setProgress(prog);
+        safeWrite("progress", prog);
+      }
+      if (Array.isArray(data.searchHistory)) {
+        const sh = data.searchHistory as SearchHistoryEntry[];
+        setSearchHistory(sh);
+        safeWrite("searchHistory", sh);
+      }
+      if (data.prefs && typeof data.prefs === "object") {
+        const next = { ...DEFAULT_USER_PREFERENCES, ...(data.prefs as Partial<UserPrefs>) };
+        setPrefs(next);
+        safeWrite("prefs", next);
+      }
+      toast.success("Backup restored");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not read backup file.");
     }
-    if (Array.isArray(data.progress)) {
-      const prog = data.progress as ProgressEntry[];
-      setProgress(prog);
-      safeWrite("progress", prog);
-    }
-    if (Array.isArray(data.searchHistory)) {
-      const sh = data.searchHistory as SearchHistoryEntry[];
-      setSearchHistory(sh);
-      safeWrite("searchHistory", sh);
-    }
-    if (data.prefs && typeof data.prefs === "object") {
-      const next = { ...DEFAULT_USER_PREFERENCES, ...(data.prefs as Partial<UserPrefs>) };
-      setPrefs(next);
-      safeWrite("prefs", next);
-    }
-    toast.success("Backup restored");
   }, []);
 
   return (

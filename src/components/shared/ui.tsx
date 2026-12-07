@@ -128,7 +128,7 @@ export function Modal({
           <X className="h-4 w-4" />
         </button>
         <h2 className="pr-8 font-display text-lg font-bold text-white">{title}</h2>
-        {subtitle && <p className="mt-1 text-xs text-[#A1A1AA]">{subtitle}</p>}
+        {subtitle && <p className="mt-1 break-all text-xs text-[#A1A1AA]">{subtitle}</p>}
         <div className="mt-4">{children}</div>
       </div>
     </div>

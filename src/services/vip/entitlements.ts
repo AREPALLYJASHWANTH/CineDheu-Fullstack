@@ -103,7 +103,7 @@ export const DEFAULT_VIP_PLANS: Array<Omit<VipPlan, "createdAt" | "updatedAt">> 
   {
     planId: "vip_365_days",
     name: "VIP Annual",
-    description: "365 days of full CineDheu VIP access with maximum yearly savings.",
+    description: "365 days of full NovaFilm VIP access with maximum yearly savings.",
     price: 2699,
     currency: "INR",
     durationDays: 365,
@@ -429,7 +429,7 @@ export async function checkContentEntitlement(opts: {
           ? "Your VIP membership has been revoked."
           : evaluation.effectiveStatus === "expired"
             ? "Your VIP membership has expired. Renew to regain access."
-            : "This content requires an active CineDheu VIP membership.",
+            : "This content requires an active NovaFilm VIP membership.",
     statusCode: 403,
     membershipType: "FREE"
   };
@@ -443,12 +443,12 @@ export function vipNotificationCopy(event: VipNotificationEvent, planName: strin
   switch (event) {
     case "vip_activated":
       return {
-        title: "CineDheu VIP Activated",
+        title: "NovaFilm VIP Activated",
         message: `Welcome to ${planName}. Your VIP benefits are now active${dateText ? ` until ${dateText}` : ""}.`
       };
     case "vip_renewed":
       return {
-        title: "CineDheu VIP Renewed",
+        title: "NovaFilm VIP Renewed",
         message: `Your ${planName} membership has been renewed${dateText ? ` until ${dateText}` : ""}.`
       };
     case "vip_expiring_soon":

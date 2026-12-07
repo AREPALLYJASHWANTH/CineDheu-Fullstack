@@ -34,25 +34,37 @@ export default function AdminReviewsPage() {
   }, []);
 
   const moderate = async (id: string, status: "approved" | "rejected" | "hidden") => {
-    const res = await authFetch("/api/admin/reviews", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, status })
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      toast.error(json?.error?.message || "Moderation failed.");
-      return;
+    try {
+      const res = await authFetch("/api/admin/reviews", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status })
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        toast.error(json?.error?.message || "Moderation failed.");
+        return;
+      }
+      toast.success(`Review ${status} & community verdict updated`);
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Moderation failed.");
     }
-    toast.success(`Review ${status} & community verdict updated`);
-    await load();
   };
 
   const remove = async (id: string) => {
-    const res = await authFetch(`/api/admin/reviews?id=${encodeURIComponent(id)}`, { method: "DELETE" });
-    if (res.ok) {
+    if (!window.confirm("Delete this review permanently?")) return;
+    try {
+      const res = await authFetch(`/api/admin/reviews?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        toast.error(json?.error?.message || "Delete failed.");
+        return;
+      }
       toast.success("Review deleted");
       await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Delete failed.");
     }
   };
 
@@ -62,7 +74,7 @@ export default function AdminReviewsPage() {
   const filtered = statusFilter === "all" ? reviews : reviews.filter((r) => r.status === statusFilter);
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-white">Review Moderation</h1>
@@ -102,7 +114,7 @@ export default function AdminReviewsPage() {
                   </span>
                 </div>
                 <div className="text-[11px] text-[#71717A]">{r.title}</div>
-                <p className="text-[#D4D4D8]">{r.comment}</p>
+                <p className="break-words text-[#D4D4D8]">{r.comment}</p>
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {r.status !== "approved" && (

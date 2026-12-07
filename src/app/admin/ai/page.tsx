@@ -52,12 +52,12 @@ export default function AdminAiPage() {
   if (error) return <ErrorBanner title="AI Knowledge error" message={error} onRetry={load} />;
 
   return (
-    <div className="space-y-5">
+    <div className="min-w-0 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl font-extrabold text-white">Dheu AI Knowledge Base</h1>
+          <h1 className="font-display text-2xl font-extrabold text-white">NovaFilm AI Knowledge Base</h1>
           <p className="text-xs text-[#A1A1AA]">
-            Manage all 19 CineDheu AI knowledge categories with English &amp; Bengali keywords.
+            Manage all 19 NovaFilm AI knowledge categories with English &amp; Bengali keywords.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -71,8 +71,9 @@ export default function AdminAiPage() {
               const u = URL.createObjectURL(blob);
               const a = document.createElement("a");
               a.href = u;
-              a.download = `cinedheu-ai-knowledge-${new Date().toISOString().slice(0, 10)}.json`;
+              a.download = `novafilm-ai-knowledge-${new Date().toISOString().slice(0, 10)}.json`;
               a.click();
+              URL.revokeObjectURL(u);
               toast.success("AI knowledge exported");
             }}
           >
@@ -158,8 +159,8 @@ export default function AdminAiPage() {
                     <Badge tone="primary">{entry.category}</Badge>
                     <Badge tone={entry.active ? "green" : "default"}>{entry.active ? "Active" : "Inactive"}</Badge>
                   </div>
-                  <strong className="block text-white">{entry.question}</strong>
-                  <p className="line-clamp-2 text-[#A1A1AA]">{entry.answer}</p>
+                  <strong className="block break-words text-white">{entry.question}</strong>
+                  <p className="line-clamp-2 break-words text-[#A1A1AA]">{entry.answer}</p>
                 </div>
                 <div className="flex gap-1.5">
                   <Button size="sm" variant="ghost" onClick={() => setEditing(entry)}><Edit className="h-3.5 w-3.5" /></Button>
@@ -167,10 +168,18 @@ export default function AdminAiPage() {
                     size="sm"
                     variant="danger"
                     onClick={async () => {
-                      const res = await authFetch(`/api/admin/ai?id=${encodeURIComponent(entry.id)}`, { method: "DELETE" });
-                      if (res.ok) {
+                      if (!window.confirm("Delete this AI knowledge entry?")) return;
+                      try {
+                        const res = await authFetch(`/api/admin/ai?id=${encodeURIComponent(entry.id)}`, { method: "DELETE" });
+                        if (!res.ok) {
+                          const json = await res.json().catch(() => ({}));
+                          toast.error(json?.error?.message || "Delete failed.");
+                          return;
+                        }
                         toast.success("Deleted entry");
                         load();
+                      } catch (err) {
+                        toast.error(err instanceof Error ? err.message : "Delete failed.");
                       }
                     }}
                   >

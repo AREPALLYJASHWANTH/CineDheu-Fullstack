@@ -60,7 +60,7 @@ export default function AdminAuditPage() {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-white">Audit Logs</h1>
@@ -70,6 +70,7 @@ export default function AdminAuditPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <button
+            type="button"
             onClick={() => setScope("admin")}
             className={`rounded-xl px-3.5 py-2 text-xs font-semibold ${
               scope === "admin"
@@ -80,6 +81,7 @@ export default function AdminAuditPage() {
             Admin Audit
           </button>
           <button
+            type="button"
             onClick={() => setScope("vip")}
             className={`rounded-xl px-3.5 py-2 text-xs font-semibold ${
               scope === "vip"
@@ -121,7 +123,7 @@ export default function AdminAuditPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <FileClock className="h-3.5 w-3.5 text-[#E50936]" />
                       <Badge tone={scope === "vip" ? "gold" : "primary"}>{l.action}</Badge>
-                      <span className="font-semibold text-white">{l.entity}</span>
+                      <span className="break-all font-semibold text-white">{l.entity}</span>
                       {l.targetUid ? <span className="font-mono text-[#A1A1AA]">target: {l.targetUid}</span> : null}
                     </div>
                     <div className="flex items-center gap-3">
@@ -130,6 +132,7 @@ export default function AdminAuditPage() {
                         {l.createdAt ? new Date(l.createdAt).toLocaleString() : ""}
                       </span>
                       <button
+                        type="button"
                         onClick={() => setExpandedId(isOpen ? null : l.id)}
                         className="text-[#60A5FA] hover:underline"
                       >
@@ -138,14 +141,14 @@ export default function AdminAuditPage() {
                     </div>
                   </div>
                   {isOpen && (
-                    <div className="mt-3 grid gap-3 border-t border-white/10 pt-3 md:grid-cols-2">
-                      <div>
+                    <div className="mt-3 grid min-w-0 gap-3 border-t border-white/10 pt-3 md:grid-cols-2">
+                      <div className="min-w-0">
                         <p className="mb-1 font-semibold text-[#A1A1AA]">Before</p>
                         <pre className="max-h-48 overflow-auto rounded-lg bg-[#11131A] p-2.5 text-[11px] text-[#FCA5A5]">
                           {JSON.stringify(l.before ?? null, null, 2)}
                         </pre>
                       </div>
-                      <div>
+                      <div className="min-w-0">
                         <p className="mb-1 font-semibold text-[#A1A1AA]">After</p>
                         <pre className="max-h-48 overflow-auto rounded-lg bg-[#11131A] p-2.5 text-[11px] text-[#6EE7B7]">
                           {JSON.stringify(l.after ?? null, null, 2)}

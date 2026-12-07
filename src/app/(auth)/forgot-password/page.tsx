@@ -38,7 +38,7 @@ export default function ForgotPasswordPage() {
 
         {sent ? (
           <div className="mt-5 rounded-2xl border border-[#10B981]/30 bg-[#10B981]/10 p-4 text-xs text-[#6EE7B7]">
-            Reset email sent to <strong>{email}</strong>. Check your inbox and spam folder.
+            Reset email sent to <strong className="break-all">{email}</strong>. Check your inbox and spam folder.
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-5 space-y-3">
