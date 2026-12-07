@@ -4,16 +4,17 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { sendEmailVerification, updateProfile } from "firebase/auth";
 import { getToken } from "firebase/messaging";
-import { Bell, Check, Cloud, Copy, Crown, LayoutDashboard, Lock, LogOut, Send, Shield, User as UserIcon } from "lucide-react";
+import { Bell, Check, Cloud, Copy, Crown, LayoutDashboard, Lock, LogOut, Send, Shield, Sparkles, User as UserIcon } from "lucide-react";
 import { useAuth } from "@/lib/client/auth-context";
 import { useLibrary } from "@/lib/client/library-store";
+import { summarizeViewingStats, viewingBadges } from "@/lib/viewing-stats";
 import { getFirebaseClientMessaging, getPublicVapidKey, isVapidConfigured } from "@/lib/firebase/client";
 import { Badge, Button, Card, VipBadge } from "@/components/shared/ui";
 import { toast } from "sonner";
 
 export default function AccountPage() {
   const { user, isAdmin, isVip, vip, unreadCount, authFetch, openAuthModal, resetPassword, signOut, refreshSessionAndVip } = useAuth();
-  const { cloudSyncEnabled, enableCloudSync, disableCloudSync } = useLibrary();
+  const { cloudSyncEnabled, enableCloudSync, disableCloudSync, progress, watchlist } = useLibrary();
 
   const [displayName, setDisplayName] = useState(user?.displayName || "");
   const [savingName, setSavingName] = useState(false);
@@ -51,6 +52,8 @@ export default function AccountPage() {
   }
 
   const name = user.displayName || user.email?.split("@")[0] || "NovaFilm Member";
+  const viewingStats = summarizeViewingStats(progress, watchlist);
+  const profileBadges = viewingBadges(viewingStats, isVip);
 
   const handleSaveName = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -236,6 +239,39 @@ export default function AccountPage() {
                 </Button>
               )}
             </div>
+          </Card>
+
+          <Card className="space-y-4">
+            <h2 className="flex items-center gap-2 font-display text-base font-bold text-white">
+              <Sparkles className="h-4 w-4 text-[#E50936]" /> Viewing Statistics
+            </h2>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {[
+                { label: "Saved titles", value: viewingStats.savedTitles },
+                { label: "Movies watched", value: viewingStats.moviesWatched },
+                { label: "Episodes watched", value: viewingStats.episodesWatched },
+                { label: "In progress", value: viewingStats.titlesInProgress }
+              ].map((stat) => (
+                <div key={stat.label} className="rounded-xl border border-white/10 bg-[#181B25] p-3">
+                  <p className="font-display text-xl font-extrabold text-white">{stat.value}</p>
+                  <p className="mt-0.5 text-[10px] leading-tight text-[#A1A1AA]">{stat.label}</p>
+                </div>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs">
+              <span className="text-[#A1A1AA]">Titles with watched content: <strong className="text-white">{viewingStats.titlesWithWatchedContent}</strong></span>
+              {viewingStats.mostCommonType && (
+                <span className="text-[#A1A1AA]">Most common type: <strong className="text-white">{viewingStats.mostCommonType}</strong></span>
+              )}
+            </div>
+            {profileBadges.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {profileBadges.map((badge) => <Badge key={badge} tone="gold">{badge}</Badge>)}
+              </div>
+            )}
+            <p className="text-[11px] leading-relaxed text-[#71717A]">
+              Based on retained progress and bookmarks, not lifetime analytics. Up to 80 progress records are kept; partial titles are not marked complete.
+            </p>
           </Card>
 
           <Card className="space-y-3">
