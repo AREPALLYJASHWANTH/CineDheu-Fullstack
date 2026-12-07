@@ -18,7 +18,8 @@ const SyncPayloadSchema = z.object({
         rating: z.string().max(20).optional().default(""),
         quality: z.string().max(60).optional().default(""),
         language: z.string().max(80).optional().default(""),
-        addedAt: z.string().max(64)
+        addedAt: z.string().max(64),
+        folderIds: z.array(z.string().min(1).max(128)).max(50).optional()
       })
     )
     .max(200)

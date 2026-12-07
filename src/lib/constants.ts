@@ -89,6 +89,7 @@ export const DEFAULT_USER_PREFERENCES = {
   showAdult: false,
   hiddenRecommendationLinks: [] as string[],
   likedRecommendationLinks: [] as string[],
+  watchlistFolders: [] as Array<{ id: string; name: string }>,
   syncSearchHistory: false,
   profileTheme: "obsidian" as "obsidian" | "crimson-gold" | "royal-noir" | "emerald-gold"
 };

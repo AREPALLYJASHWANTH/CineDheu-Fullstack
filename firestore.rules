@@ -65,10 +65,12 @@ service cloud.firestore {
           && isString(request.resource.data.contentUrl, 8, 1000)
           && isString(request.resource.data.title, 1, 240)
           && isString(request.resource.data.stableId, 1, 128)
+          && (!('folderIds' in request.resource.data) ||
+              (request.resource.data.folderIds is list && request.resource.data.folderIds.size() <= 50))
           && request.resource.data.keys().hasOnly([
             'stableId', 'title', 'contentUrl', 'posterUrl', 'backdropUrl',
             'mediaType', 'overview', 'rating', 'quality', 'language',
-            'addedAt', 'updatedAt'
+            'addedAt', 'folderIds', 'updatedAt'
           ]);
         allow delete: if isOwner(userId) || isAdmin();
       }
@@ -94,12 +96,14 @@ service cloud.firestore {
         allow read: if isOwner(userId) || isAdmin();
         allow write: if isOwner(userId)
           && prefId == 'main'
+          && (!('watchlistFolders' in request.resource.data) ||
+              (request.resource.data.watchlistFolders is list && request.resource.data.watchlistFolders.size() <= 50))
           && request.resource.data.keys().hasOnly([
             'audioLanguage', 'subtitleLanguage', 'quality', 'autoplayNext',
             'subtitleFontScale', 'subtitleColor', 'subtitleBgOpacity',
             'subtitleEdge', 'reduceMotion', 'showAdult',
             'hiddenRecommendationLinks', 'likedRecommendationLinks',
-            'syncSearchHistory', 'profileTheme', 'updatedAt'
+            'watchlistFolders', 'syncSearchHistory', 'profileTheme', 'updatedAt'
           ]);
       }
 

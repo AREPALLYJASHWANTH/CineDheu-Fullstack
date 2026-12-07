@@ -7,6 +7,15 @@ import { getFirebaseClientDb } from "@/lib/firebase/client";
 import { useAuth } from "@/lib/client/auth-context";
 import { stableMediaId, stableProgressKey } from "@/lib/utils";
 import type { CatalogueItem } from "@/lib/schemas/catalogue";
+import {
+  MAX_WATCHLIST_FOLDERS,
+  cleanWatchlistFolderName,
+  createWatchlistFolderId,
+  normalizeWatchlistFolderIds,
+  normalizeWatchlistFolders,
+  watchlistFolderNameTaken,
+  type WatchlistFolder
+} from "@/lib/watchlist-folders";
 import { toast } from "sonner";
 
 export interface WatchlistEntry {
@@ -21,6 +30,7 @@ export interface WatchlistEntry {
   quality: string;
   language: string;
   addedAt: string;
+  folderIds?: string[];
 }
 
 export interface ProgressEntry {
@@ -70,6 +80,7 @@ function safeWrite(key: string, val: unknown) {
 
 interface LibraryContextValue {
   watchlist: WatchlistEntry[];
+  watchlistFolders: WatchlistFolder[];
   progress: ProgressEntry[];
   searchHistory: SearchHistoryEntry[];
   prefs: UserPrefs;
@@ -79,6 +90,10 @@ interface LibraryContextValue {
   toggleWatchlist: (item: Partial<CatalogueItem> & { link: string; title: string }) => void;
   removeWatchlist: (contentUrl: string) => void;
   clearWatchlist: () => void;
+  createWatchlistFolder: (name: string) => string | null;
+  renameWatchlistFolder: (folderId: string, name: string) => boolean;
+  deleteWatchlistFolder: (folderId: string) => void;
+  setWatchlistFolderMembership: (contentUrl: string, folderIds: string[]) => void;
   savePlaybackProgress: (entry: Omit<ProgressEntry, "progressKey" | "updatedAt">) => void;
   setEpisodeWatched: (entry: Omit<ProgressEntry, "progressKey" | "updatedAt">, watched: boolean) => void;
   removeProgress: (progressKey: string) => void;
@@ -131,6 +146,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
   const [prefs, setPrefs] = useState<UserPrefs>(DEFAULT_USER_PREFERENCES);
   const [cloudSyncEnabled, setCloudSyncEnabled] = useState(false);
   const [syncConsentPending, setSyncConsentPending] = useState(false);
+  const watchlistFolders = normalizeWatchlistFolders(prefs.watchlistFolders);
 
   useEffect(() => {
     setWatchlist(safeRead<WatchlistEntry[]>("watchlist", []));
@@ -279,7 +295,8 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
             rating: item.rating || "",
             quality: item.quality || "",
             language: item.language || "",
-            addedAt: new Date().toISOString()
+            addedAt: new Date().toISOString(),
+            folderIds: []
           };
           const next = [entry, ...prev];
           safeWrite("watchlist", next);
@@ -468,6 +485,76 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     [user, cloudSyncEnabled]
   );
 
+  const createWatchlistFolder = useCallback(
+    (name: string): string | null => {
+      const cleanName = cleanWatchlistFolderName(name);
+      if (!cleanName || watchlistFolders.length >= MAX_WATCHLIST_FOLDERS || watchlistFolderNameTaken(watchlistFolders, cleanName)) return null;
+      const id = createWatchlistFolderId();
+      updatePrefs({ watchlistFolders: [...watchlistFolders, { id, name: cleanName }] });
+      return id;
+    },
+    [watchlistFolders, updatePrefs]
+  );
+
+  const renameWatchlistFolder = useCallback(
+    (folderId: string, name: string): boolean => {
+      const cleanName = cleanWatchlistFolderName(name);
+      if (!cleanName || !watchlistFolders.some((folder) => folder.id === folderId)) return false;
+      if (watchlistFolderNameTaken(watchlistFolders, cleanName, folderId)) return false;
+      updatePrefs({
+        watchlistFolders: watchlistFolders.map((folder) => (folder.id === folderId ? { ...folder, name: cleanName } : folder))
+      });
+      return true;
+    },
+    [watchlistFolders, updatePrefs]
+  );
+
+  const deleteWatchlistFolder = useCallback(
+    (folderId: string) => {
+      if (!watchlistFolders.some((folder) => folder.id === folderId)) return;
+      updatePrefs({ watchlistFolders: watchlistFolders.filter((folder) => folder.id !== folderId) });
+
+      setWatchlist((prev) => {
+        let changed = false;
+        const next = prev.map((item) => {
+          const currentFolderIds = item.folderIds || [];
+          if (!currentFolderIds.includes(folderId)) return item;
+          changed = true;
+          const folderIds = currentFolderIds.filter((id) => id !== folderId);
+          const updated = { ...item, folderIds };
+          if (user && cloudSyncEnabled && item.stableId) {
+            setDoc(doc(getFirebaseClientDb(), "users", user.uid, "watchlist", item.stableId), { folderIds }, { merge: true }).catch(() => {});
+          }
+          return updated;
+        });
+        if (!changed) return prev;
+        safeWrite("watchlist", next);
+        return next;
+      });
+    },
+    [watchlistFolders, updatePrefs, user, cloudSyncEnabled]
+  );
+
+  const setWatchlistFolderMembership = useCallback(
+    (contentUrl: string, folderIds: string[]) => {
+      const sid = stableMediaId(contentUrl);
+      const validFolderIds = normalizeWatchlistFolderIds(folderIds, watchlistFolders);
+      setWatchlist((prev) => {
+        const target = prev.find((item) => item.contentUrl === contentUrl || item.stableId === sid);
+        if (!target) return prev;
+        const next = prev.map((item) =>
+          item.contentUrl === contentUrl || item.stableId === sid ? { ...item, folderIds: validFolderIds } : item
+        );
+        safeWrite("watchlist", next);
+        if (user && cloudSyncEnabled) {
+          setDoc(doc(getFirebaseClientDb(), "users", user.uid, "watchlist", sid), { folderIds: validFolderIds }, { merge: true }).catch(() => {});
+        }
+        return next;
+      });
+    },
+    [watchlistFolders, user, cloudSyncEnabled]
+  );
+
   const resetAllLocal = useCallback(() => {
     setWatchlist([]);
     setProgress([]);
@@ -536,6 +623,7 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
     <LibraryContext.Provider
       value={{
         watchlist,
+        watchlistFolders,
         progress,
         searchHistory,
         prefs,
@@ -545,6 +633,10 @@ export function LibraryProvider({ children }: { children: React.ReactNode }) {
         toggleWatchlist,
         removeWatchlist,
         clearWatchlist,
+        createWatchlistFolder,
+        renameWatchlistFolder,
+        deleteWatchlistFolder,
+        setWatchlistFolderMembership,
         savePlaybackProgress,
         setEpisodeWatched,
         removeProgress,
