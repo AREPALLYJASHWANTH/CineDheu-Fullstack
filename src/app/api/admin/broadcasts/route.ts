@@ -73,6 +73,13 @@ export async function POST(request: NextRequest) {
     return jsonError("VALIDATION_ERROR", parsed.error.issues[0]?.message || "Invalid broadcast payload.", 422);
   }
 
+  if (parsed.data.scheduledFor) {
+    const scheduledMs = Date.parse(parsed.data.scheduledFor);
+    if (!Number.isFinite(scheduledMs) || scheduledMs <= Date.now() + 30_000) {
+      return jsonError("INVALID_SCHEDULE_TIME", "Scheduled time must be in the future.", 422);
+    }
+  }
+
   const cfg = await getPublicAppConfig();
   const urlCheck = validateAllowedDownloadUrl(parsed.data.downloadUrl || "", cfg.allowedDownloadHosts);
   if (!urlCheck.valid) {

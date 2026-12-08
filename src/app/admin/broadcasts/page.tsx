@@ -69,6 +69,7 @@ function AdminBroadcastsInner() {
   const [deliveryModal, setDeliveryModal] = useState<DeliverySummary | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [minSchedule, setMinSchedule] = useState("");
 
   const [form, setForm] = useState({
     title: "",
@@ -104,6 +105,12 @@ function AdminBroadcastsInner() {
   }, []);
 
   useEffect(() => {
+    const next = new Date(Date.now() + 60_000);
+    next.setMinutes(next.getMinutes() - next.getTimezoneOffset());
+    setMinSchedule(next.toISOString().slice(0, 16));
+  }, []);
+
+  useEffect(() => {
     const t = searchParams.get("title");
     const ver = searchParams.get("version");
     const ch = searchParams.get("channel");
@@ -125,6 +132,10 @@ function AdminBroadcastsInner() {
   const createBroadcast = async (publishImmediately: boolean) => {
     if (!form.title.trim() || !form.message.trim()) {
       toast.error("Title and message are required.");
+      return;
+    }
+    if (!publishImmediately && form.scheduledForLocal && new Date(form.scheduledForLocal).getTime() <= Date.now()) {
+      toast.error("Choose a future schedule time, or clear it to save a draft.");
       return;
     }
     setSubmitting(true);
@@ -308,6 +319,9 @@ function AdminBroadcastsInner() {
                       <span className="text-[#FCD34D]">Pruned stale tokens: {b.invalidTokensRemoved}</span>
                     ) : null}
                     {b.scheduledFor ? <span>Scheduled: {new Date(b.scheduledFor).toLocaleString()}</span> : null}
+                    {b.status === "scheduled" && b.scheduledFor ? (
+                      <span className="text-[#FCD34D]">Auto-publishes within 5 min</span>
+                    ) : null}
                     {b.publishedAt ? <span>Published: {new Date(b.publishedAt).toLocaleString()}</span> : null}
                   </div>
                 </div>
@@ -537,9 +551,13 @@ function AdminBroadcastsInner() {
               <input
                 type="datetime-local"
                 value={form.scheduledForLocal}
+                min={minSchedule || undefined}
                 onChange={(e) => setForm({ ...form, scheduledForLocal: e.target.value })}
                 className="w-full rounded-xl border border-white/15 bg-[#0A0A0D] px-3 py-2 text-sm text-white outline-none"
               />
+              <p className="mt-1 text-[11px] text-[#71717A]">
+                Scheduled broadcasts publish automatically within 5 minutes of this time. Leave empty to save a draft.
+              </p>
             </div>
           </div>
 

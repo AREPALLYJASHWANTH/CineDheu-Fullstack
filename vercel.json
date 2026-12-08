@@ -4,6 +4,10 @@
     {
       "path": "/api/cron/check-followed-series",
       "schedule": "0 * * * *"
+    },
+    {
+      "path": "/api/cron/publish-scheduled-broadcasts",
+      "schedule": "*/5 * * * *"
     }
   ]
 }

@@ -52,11 +52,15 @@ cp .env.example .env.local
    node scripts/bootstrap-admin.mjs --uid=FIREBASE_UID
    ```
    This sets `{ role: "admin" }` custom claims via `admin.auth().setCustomUserClaims(...)`, updates `/users/{uid}`, revokes refresh tokens so the new claim takes effect on next sign-in, and records an entry in `admin_audit_logs`.
-5. Deploy scheduled Firebase Cloud Functions (optional scheduled broadcasts & hourly VIP expiry sweep) under `functions/`:
+5. Deploy scheduled Firebase Cloud Functions (optional hourly VIP expiry sweep) under `functions/`:
    ```bash
    firebase deploy --only functions
    ```
    Alternatively, invoke `POST /api/admin/vip/expire-run` manually from `/admin/vip` or via an external scheduler with `Authorization: Bearer $CRON_SECRET` (`POST` header support can be added or called by an admin session).
+6. Scheduled broadcasts publish automatically through the Vercel cron in `vercel.json`:
+   - `GET /api/cron/publish-scheduled-broadcasts` runs every 5 minutes and fans out any `scheduled` broadcast whose `scheduledFor` time has passed (up to 5 per run, oldest first).
+   - It requires `Authorization: Bearer $CRON_SECRET` and the Firebase Admin SDK credentials. Vercel adds the bearer header automatically when `CRON_SECRET` is set in the project environment.
+   - Publishing is idempotent: a duplicate cron invocation cannot fan out the same broadcast twice, and failures are recorded on the broadcast with a `failed` status for a manual retry.
 
 ---
 
