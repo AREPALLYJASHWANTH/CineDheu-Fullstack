@@ -1,5 +1,5 @@
 import type { Episode, EpisodesResponse } from "@/lib/schemas/catalogue";
-import { hashString, stableMediaId } from "@/lib/utils";
+import { hashString, stableMediaId, toIsoStringSafe } from "@/lib/utils";
 
 export interface ObservedEpisode {
   id: string;
@@ -55,6 +55,47 @@ export function episodeNotificationLabel(episode: ObservedEpisode): string {
   const episodeNumber = episode.epNum ? `Episode ${episode.epNum}` : episode.title || episode.id;
   const season = episode.season ? `Season ${episode.season}` : "";
   return [season, episodeNumber].filter(Boolean).join(" · ");
+}
+
+export interface FollowedSeriesSummary {
+  id: string;
+  contentUrl: string;
+  title: string;
+  posterUrl: string;
+  backdropUrl: string;
+  baselineReady: boolean;
+  knownEpisodeCount: number;
+  lastCheckedAt: string | null;
+  lastScanAttemptAt: string | null;
+  lastScanError: string;
+  createdAt: string | null;
+}
+
+/**
+ * Normalizes a `users/{uid}/followedSeries/{id}` document for the user-facing
+ * list. Only explicit fields are exposed; internal scan metadata is summarized.
+ */
+export function serializeFollowedSeries(id: string, data: Record<string, unknown>): FollowedSeriesSummary {
+  return {
+    id,
+    contentUrl: typeof data.contentUrl === "string" ? data.contentUrl : "",
+    title: typeof data.title === "string" ? data.title : "",
+    posterUrl: typeof data.posterUrl === "string" ? data.posterUrl : "",
+    backdropUrl: typeof data.backdropUrl === "string" ? data.backdropUrl : "",
+    baselineReady: data.baselineReady === true,
+    knownEpisodeCount: normalizeKnownEpisodeIds(data.knownEpisodeIds).length,
+    lastCheckedAt: toIsoStringSafe(data.lastCheckedAt),
+    lastScanAttemptAt: toIsoStringSafe(data.lastScanAttemptAt),
+    lastScanError: typeof data.lastScanError === "string" ? data.lastScanError : "",
+    createdAt: toIsoStringSafe(data.createdAt)
+  };
+}
+
+/** Newest-followed first, with entries lacking a usable timestamp last. */
+export function sortFollowedSeriesSummaries(series: FollowedSeriesSummary[]): FollowedSeriesSummary[] {
+  return [...series].sort(
+    (a, b) => (Date.parse(b.createdAt || "") || 0) - (Date.parse(a.createdAt || "") || 0)
+  );
 }
 
 export function newEpisodeLink(contentUrl: string, title: string, episode: ObservedEpisode): string {

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Bell,
+  BellRing,
   Bookmark,
   Clock,
   Compass,
@@ -226,6 +227,19 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
               )}
             </Link>
 
+            <Link
+              href="/following"
+              aria-label="Followed series"
+              title="Followed series"
+              className={`hidden h-9 w-9 items-center justify-center rounded-xl border backdrop-blur-md transition-colors md:flex ${
+                pathname === "/following"
+                  ? "border-white/30 bg-white/[0.14] text-white"
+                  : "border-white/15 bg-white/[0.06] text-[#D4D4D8] hover:border-white/30 hover:bg-white/[0.12] hover:text-white"
+              }`}
+            >
+              <BellRing className="h-4 w-4" />
+            </Link>
+
             <div ref={menuContainerRef} className="relative">
               <button
                 type="button"
@@ -293,6 +307,13 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
                           <LayoutDashboard className="h-3.5 w-3.5" /> Admin Dashboard
                         </Link>
                       )}
+                      <Link
+                        href="/following"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs text-[#E4E4E7] hover:bg-white/10"
+                      >
+                        <BellRing className="h-3.5 w-3.5" /> Followed Series
+                      </Link>
                       <Link
                         href="/settings"
                         onClick={() => setMenuOpen(false)}
@@ -391,6 +412,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
             <Link href="/browse" className="hover:text-white">Browse</Link>
             <Link href="/vip" className="text-[#FBBF24] hover:underline">VIP</Link>
             <Link href="/watchlist" className="hover:text-white">Watchlist</Link>
+            <Link href="/following" className="hover:text-white">Following</Link>
             <Link href="/settings" className="hover:text-white">Settings</Link>
           </div>
         </div>

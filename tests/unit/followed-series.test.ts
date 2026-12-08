@@ -6,7 +6,9 @@ import {
   followedSeriesId,
   newEpisodeLink,
   newEpisodeNotificationId,
-  normalizeKnownEpisodeIds
+  normalizeKnownEpisodeIds,
+  serializeFollowedSeries,
+  sortFollowedSeriesSummaries
 } from "@/lib/followed-series";
 
 const episode = { id: "ep_1", title: "Pilot", epNum: "1", season: "1" };
@@ -65,5 +67,83 @@ describe("followed series episode detection", () => {
     expect(link).toContain("ep=ep_1");
     expect(link).toContain("season=1");
     expect(link).toContain("title=My+Show");
+  });
+
+  it("serializes followed-series documents with safe defaults", () => {
+    const createdAt = new Date("2026-12-01T10:00:00.000Z");
+    const summary = serializeFollowedSeries("series_1", {
+      contentUrl: "https://example.test/show",
+      title: "My Show",
+      posterUrl: "https://example.test/poster.jpg",
+      backdropUrl: "https://example.test/backdrop.jpg",
+      baselineReady: true,
+      knownEpisodeIds: ["ep_1", "ep_1", "ep_2", "", null],
+      lastCheckedAt: { toDate: () => new Date("2026-12-08T09:00:00.000Z") },
+      lastScanAttemptAt: { seconds: 1796720400 },
+      lastScanError: "",
+      createdAt
+    });
+
+    expect(summary).toEqual({
+      id: "series_1",
+      contentUrl: "https://example.test/show",
+      title: "My Show",
+      posterUrl: "https://example.test/poster.jpg",
+      backdropUrl: "https://example.test/backdrop.jpg",
+      baselineReady: true,
+      knownEpisodeCount: 2,
+      lastCheckedAt: "2026-12-08T09:00:00.000Z",
+      lastScanAttemptAt: "2026-12-08T09:00:00.000Z",
+      lastScanError: "",
+      createdAt: "2026-12-01T10:00:00.000Z"
+    });
+
+    expect(serializeFollowedSeries("series_2", {})).toEqual({
+      id: "series_2",
+      contentUrl: "",
+      title: "",
+      posterUrl: "",
+      backdropUrl: "",
+      baselineReady: false,
+      knownEpisodeCount: 0,
+      lastCheckedAt: null,
+      lastScanAttemptAt: null,
+      lastScanError: "",
+      createdAt: null
+    });
+
+    expect(
+      serializeFollowedSeries("series_3", {
+        baselineReady: "yes",
+        knownEpisodeIds: "ep_1",
+        lastCheckedAt: "not-a-date",
+        lastScanError: 42,
+        createdAt: null
+      })
+    ).toMatchObject({
+      baselineReady: false,
+      knownEpisodeCount: 0,
+      lastCheckedAt: null,
+      lastScanError: "",
+      createdAt: null
+    });
+  });
+
+  it("sorts followed series newest first without mutating the input", () => {
+    const base = serializeFollowedSeries("base", {});
+    const input = [
+      { ...base, id: "old", createdAt: "2026-11-01T00:00:00.000Z" },
+      { ...base, id: "unknown", createdAt: null },
+      { ...base, id: "new", createdAt: "2026-12-01T00:00:00.000Z" },
+      { ...base, id: "invalid", createdAt: "not-a-date" }
+    ];
+
+    expect(sortFollowedSeriesSummaries(input).map((item) => item.id)).toEqual([
+      "new",
+      "old",
+      "unknown",
+      "invalid"
+    ]);
+    expect(input.map((item) => item.id)).toEqual(["old", "unknown", "new", "invalid"]);
   });
 });

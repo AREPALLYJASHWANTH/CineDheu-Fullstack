@@ -3,7 +3,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { z } from "zod";
 import { fetchEpisodesCatalogue } from "@/lib/api/catalogue";
 import { jsonError, requireUser } from "@/lib/auth/server";
-import { extractEpisodes, followedSeriesId } from "@/lib/followed-series";
+import { extractEpisodes, followedSeriesId, serializeFollowedSeries, sortFollowedSeriesSummaries } from "@/lib/followed-series";
 import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,27 @@ export async function GET(request: NextRequest) {
   const authRes = await requireUser(request);
   if (authRes.error) return authRes.error;
   if (!isFirebaseAdminConfigured()) return jsonError("FIREBASE_ADMIN_NOT_CONFIGURED", "Firebase Admin is required.", 503);
-  const parsed = ContentUrlSchema.safeParse(new URL(request.url).searchParams.get("url") || "");
+
+  const { searchParams } = new URL(request.url);
+  const contentUrl = searchParams.get("url");
+
+  // No URL means the user's followed-series list (used by /following).
+  if (!contentUrl) {
+    const snap = await getAdminDb()
+      .collection("users")
+      .doc(authRes.actor.uid)
+      .collection("followedSeries")
+      .limit(100)
+      .get();
+
+    const series = sortFollowedSeriesSummaries(
+      snap.docs.map((doc) => serializeFollowedSeries(doc.id, doc.data() || {}))
+    );
+
+    return NextResponse.json({ series });
+  }
+
+  const parsed = ContentUrlSchema.safeParse(contentUrl);
   if (!parsed.success) return jsonError("VALIDATION_ERROR", "A valid series URL is required.", 422);
 
   const snap = await followedRef(authRes.actor.uid, parsed.data).get();
