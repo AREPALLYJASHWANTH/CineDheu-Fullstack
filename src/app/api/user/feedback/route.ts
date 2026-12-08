@@ -4,7 +4,12 @@ import { checkRateLimit, getClientIp, jsonError, requireUser, resolveActorFromRe
 import { getAdminDb, isFirebaseAdminConfigured } from "@/lib/firebase/admin";
 import { StreamReportInputSchema, UserRequestInputSchema } from "@/lib/schemas/admin";
 import { enforceCatalogueAccessGate } from "@/services/maintenance";
-import { sanitizePlainText, toIsoStringSafe } from "@/lib/utils";
+import { sanitizePlainText } from "@/lib/utils";
+import {
+  serializeUserStreamReport,
+  serializeUserTitleRequest,
+  sortFeedbackNewest
+} from "@/lib/user-feedback";
 
 export const dynamic = "force-dynamic";
 
@@ -12,33 +17,33 @@ export async function GET(request: NextRequest) {
   const authRes = await requireUser(request);
   if (authRes.error) return authRes.error;
   if (!isFirebaseAdminConfigured()) {
-    return NextResponse.json({ requests: [], firebaseAdminConfigured: false });
+    return NextResponse.json({ requests: [], reports: [], firebaseAdminConfigured: false });
   }
 
   const db = getAdminDb();
-  const snap = await db
-    .collection("contentRequests")
-    .where("uid", "==", authRes.actor.uid)
-    .limit(50)
-    .get()
-    .catch(() => null);
+  const [requestSnap, reportSnap] = await Promise.all([
+    db
+      .collection("contentRequests")
+      .where("uid", "==", authRes.actor.uid)
+      .limit(50)
+      .get()
+      .catch(() => null),
+    db
+      .collection("streamReports")
+      .where("uid", "==", authRes.actor.uid)
+      .limit(50)
+      .get()
+      .catch(() => null)
+  ]);
 
-  const requests = (snap?.docs || [])
-    .map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        title: String(data.title || ""),
-        mediaType: String(data.mediaType || "movie"),
-        language: String(data.language || ""),
-        status: String(data.status || "pending"),
-        adminNote: String(data.adminNote || ""),
-        createdAt: toIsoStringSafe(data.createdAt)
-      };
-    })
-    .sort((a, b) => Date.parse(b.createdAt || "") - Date.parse(a.createdAt || ""));
+  const requests = sortFeedbackNewest(
+    (requestSnap?.docs || []).map((doc) => serializeUserTitleRequest(doc.id, doc.data() || {}))
+  );
+  const reports = sortFeedbackNewest(
+    (reportSnap?.docs || []).map((doc) => serializeUserStreamReport(doc.id, doc.data() || {}))
+  );
 
-  return NextResponse.json({ requests });
+  return NextResponse.json({ requests, reports, firebaseAdminConfigured: true });
 }
 
 export async function POST(request: NextRequest) {

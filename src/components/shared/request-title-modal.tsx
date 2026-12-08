@@ -9,11 +9,13 @@ import { toast } from "sonner";
 export function RequestTitleModal({
   open,
   onClose,
-  initialTitle = ""
+  initialTitle = "",
+  onSubmitted
 }: {
   open: boolean;
   onClose: () => void;
   initialTitle?: string;
+  onSubmitted?: () => void;
 }) {
   const { authFetch } = useAuth();
   const [title, setTitle] = useState(initialTitle);
@@ -49,6 +51,7 @@ export function RequestTitleModal({
       setLanguage("");
       setNotes("");
       onClose();
+      onSubmitted?.();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Request failed.");
     } finally {

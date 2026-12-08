@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { sendEmailVerification, updateProfile } from "firebase/auth";
 import { getToken } from "firebase/messaging";
-import { Bell, BellRing, Check, Cloud, Copy, Crown, LayoutDashboard, Lock, LogOut, Send, Shield, Sparkles, User as UserIcon } from "lucide-react";
+import { Bell, BellRing, Check, Cloud, Copy, Crown, LayoutDashboard, Lock, LogOut, MessageSquare, Send, Shield, Sparkles, User as UserIcon } from "lucide-react";
 import { useAuth } from "@/lib/client/auth-context";
 import { useLibrary } from "@/lib/client/library-store";
 import {
@@ -388,6 +388,20 @@ export default function AccountPage() {
             <Link href="/following" className="block">
               <Button size="sm" variant="secondary" className="w-full">
                 Manage Followed Series
+              </Button>
+            </Link>
+          </Card>
+
+          <Card className="space-y-3">
+            <h2 className="flex items-center gap-2 font-display text-sm font-bold text-white">
+              <MessageSquare className="h-4 w-4 text-[#E50936]" /> Requests &amp; Reports
+            </h2>
+            <p className="text-xs text-[#A1A1AA]">
+              Track title requests and broken-stream reports, including admin notes.
+            </p>
+            <Link href="/requests" className="block">
+              <Button size="sm" variant="secondary" className="w-full">
+                View My Requests
               </Button>
             </Link>
           </Card>

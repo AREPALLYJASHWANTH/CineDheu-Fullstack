@@ -14,6 +14,7 @@ import {
   Home,
   LayoutDashboard,
   LogOut,
+  MessageSquare,
   Search,
   Settings,
   ShieldCheck,
@@ -315,6 +316,13 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
                         <BellRing className="h-3.5 w-3.5" /> Followed Series
                       </Link>
                       <Link
+                        href="/requests"
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs text-[#E4E4E7] hover:bg-white/10"
+                      >
+                        <MessageSquare className="h-3.5 w-3.5" /> My Requests
+                      </Link>
+                      <Link
                         href="/settings"
                         onClick={() => setMenuOpen(false)}
                         className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs text-[#E4E4E7] hover:bg-white/10"
@@ -413,6 +421,7 @@ export default function UserLayout({ children }: { children: React.ReactNode }) 
             <Link href="/vip" className="text-[#FBBF24] hover:underline">VIP</Link>
             <Link href="/watchlist" className="hover:text-white">Watchlist</Link>
             <Link href="/following" className="hover:text-white">Following</Link>
+            <Link href="/requests" className="hover:text-white">Requests</Link>
             <Link href="/settings" className="hover:text-white">Settings</Link>
           </div>
         </div>
