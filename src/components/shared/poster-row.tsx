@@ -66,6 +66,15 @@ export function HorizontalSliderRail({
     });
   };
 
+  const scrollToPage = (page: number) => {
+    const el = scrollerRef.current;
+    if (!el || pageCount <= 1) return;
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    if (maxScroll <= 0) return;
+    const target = (maxScroll * Math.min(pageCount - 1, Math.max(0, page))) / (pageCount - 1);
+    el.scrollTo({ left: target, behavior: "smooth" });
+  };
+
   return (
     <section className="group/section space-y-2.5">
       <div className="flex items-end justify-between gap-3">
@@ -99,14 +108,24 @@ export function HorizontalSliderRail({
         <div className="flex flex-none items-center gap-2.5">
           {/* Netflix-style horizontal row segment bars */}
           {pageCount > 1 && (
-            <div className="hidden items-center gap-1 sm:flex" aria-hidden="true">
+            <div className="hidden items-center gap-0.5 sm:flex" role="group" aria-label={`${title} pages`}>
               {Array.from({ length: pageCount }).map((_, idx) => (
-                <span
+                <button
                   key={idx}
-                  className={`h-[3px] rounded-full transition-all duration-300 ${
-                    idx === activePage ? "w-4 bg-[#E50936]" : "w-2.5 bg-white/20"
-                  }`}
-                />
+                  type="button"
+                  onClick={() => scrollToPage(idx)}
+                  aria-label={`Go to ${title} page ${idx + 1}`}
+                  aria-current={idx === activePage ? "true" : undefined}
+                  className="focus-ring group/page flex h-6 items-center px-0.5"
+                >
+                  <span
+                    className={`block h-[3px] rounded-full transition-all duration-300 ${
+                      idx === activePage
+                        ? "w-5 bg-[#E50936]"
+                        : "w-2.5 bg-white/20 group-hover/page:bg-white/50"
+                    }`}
+                  />
+                </button>
               ))}
             </div>
           )}
@@ -162,7 +181,20 @@ export function HorizontalSliderRail({
         <div
           ref={scrollerRef}
           onScroll={syncScrollMetrics}
-          className="no-scrollbar flex gap-3 overflow-x-auto scroll-smooth pb-2 pt-1 snap-x snap-mandatory"
+          onKeyDown={(event) => {
+            if (event.key === "ArrowLeft") {
+              event.preventDefault();
+              scrollByPage(-1);
+            } else if (event.key === "ArrowRight") {
+              event.preventDefault();
+              scrollByPage(1);
+            }
+          }}
+          role="region"
+          aria-roledescription="carousel"
+          aria-label={`${title} carousel`}
+          tabIndex={0}
+          className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain scroll-smooth pb-2 pt-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E50936]"
         >
           {children}
         </div>

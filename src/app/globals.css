@@ -92,3 +92,47 @@ body.reduce-motion *::after {
   outline: 2px solid #E50936;
   outline-offset: 2px;
 }
+
+@keyframes hero-progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.hero-progress {
+  transform-origin: left center;
+  animation-name: hero-progress-fill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes hero-copy-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hero-copy-in {
+  animation: hero-copy-enter 550ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes hero-kenburns {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.055);
+  }
+}
+
+.hero-kenburns {
+  animation: hero-kenburns 9s ease-out forwards;
+}

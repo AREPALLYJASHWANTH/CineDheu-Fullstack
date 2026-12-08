@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Compass, Crown, Info, Play, Sparkles, Star, ThumbsDown, ThumbsUp, X } from "lucide-react";
+import { Compass, Play, Sparkles, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import type { CatalogueItem, HomeResponse } from "@/lib/schemas/catalogue";
 import { useAuth } from "@/lib/client/auth-context";
 import { fetchHomeWithFallback } from "@/lib/client/catalogue-fetch";
@@ -14,8 +14,9 @@ import {
   restoreHiddenRecommendations,
   scoreRecommendation
 } from "@/lib/recommendation-feedback";
-import { cleanDisplayTitle, isAdultCatalogueItem, isSeriesType, mediaTypeLabel, shortQuality } from "@/lib/utils";
+import { isAdultCatalogueItem } from "@/lib/utils";
 import { HorizontalSliderRail, PosterRow } from "@/components/shared/poster-row";
+import { HomeHeroSlider } from "@/components/user/hero-slider";
 import { Button, ErrorBanner, SkeletonCard } from "@/components/shared/ui";
 
 function OttLogoThumb({ name, logoUrl }: { name: string; logoUrl: string }) {
@@ -41,10 +42,7 @@ function OttLogoThumb({ name, logoUrl }: { name: string; logoUrl: string }) {
 export default function HomePage() {
   const { user, appConfig, authFetch, openAuthModal } = useAuth();
   const { watchlist, progress, prefs, removeProgress, updatePrefs } = useLibrary();
-  const [heroIndex, setHeroIndex] = useState(0);
-  const [heroPaused, setHeroPaused] = useState(false);
   const [showWelcomeBar, setShowWelcomeBar] = useState(false);
-  const touchStartX = useRef<number | null>(null);
 
   useEffect(() => {
     if (!user && typeof window !== "undefined") {
@@ -65,15 +63,11 @@ export default function HomePage() {
     (s) => prefs.showAdult || !isAdultCatalogueItem(s.title, s.title)
   );
   const pinnedPool = sections.flatMap((s) => s.items).filter((i) => i.isPinned || i.featured);
-  const heroPool = (pinnedPool.length ? pinnedPool : sections.flatMap((s) => s.items)).slice(0, 5);
-
-  useEffect(() => {
-    if (heroPool.length <= 1 || heroPaused || prefs.reduceMotion) return;
-    const timer = setInterval(() => {
-      setHeroIndex((idx) => (idx + 1) % heroPool.length);
-    }, 6000);
-    return () => clearInterval(timer);
-  }, [heroPool.length, heroPaused, prefs.reduceMotion]);
+  const heroPool = Array.from(
+    new Map(
+      (pinnedPool.length ? pinnedPool : sections.flatMap((s) => s.items)).map((item) => [item.link, item] as const)
+    ).values()
+  ).slice(0, 5);
 
   const continueWatching = progress
     .filter((p) => p.watched !== true && p.durationMs > 0 && p.positionMs / p.durationMs < 0.95 && p.positionMs > 10000)
@@ -164,8 +158,6 @@ export default function HomePage() {
     );
   }
 
-  const activeHero: CatalogueItem | undefined = heroPool[heroIndex % Math.max(1, heroPool.length)];
-
   return (
     <div className="space-y-8">
       {data?.stale && (
@@ -209,169 +201,8 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* Netflix-Style Hero Billboard Slider */}
-      {activeHero && (
-        <section
-          aria-label="Featured titles"
-          onMouseEnter={() => setHeroPaused(true)}
-          onMouseLeave={() => setHeroPaused(false)}
-          onTouchStart={(e) => {
-            touchStartX.current = e.touches[0]?.clientX ?? null;
-          }}
-          onTouchEnd={(e) => {
-            if (touchStartX.current === null || heroPool.length <= 1) return;
-            const dx = (e.changedTouches[0]?.clientX ?? 0) - touchStartX.current;
-            touchStartX.current = null;
-            if (Math.abs(dx) >= 40) {
-              setHeroIndex((i) => (dx < 0 ? (i + 1) % heroPool.length : (i - 1 + heroPool.length) % heroPool.length));
-            }
-          }}
-          className="group/hero relative overflow-hidden rounded-2xl border border-white/15 bg-[#0C0D14] shadow-[0_24px_60px_rgba(0,0,0,0.8)] md:rounded-3xl"
-        >
-          <div className="relative min-h-[380px] sm:min-h-[420px] md:min-h-[480px]">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              key={activeHero.link}
-              src={activeHero.backdrop || activeHero.image}
-              alt={cleanDisplayTitle(activeHero.title)}
-              className="absolute inset-0 h-full w-full object-cover object-top opacity-65 transition-all duration-700 md:group-hover/hero:scale-[1.02]"
-            />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#08090D] via-[#08090D]/80 to-transparent" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#08090D] via-[#08090D]/40 to-black/30" />
-
-            {/* Desktop hover edge chevrons */}
-            {heroPool.length > 1 && (
-              <>
-                <button
-                  type="button"
-                  aria-label="Previous slide"
-                  onClick={() => setHeroIndex((i) => (i - 1 + heroPool.length) % heroPool.length)}
-                  className="focus-ring absolute left-3 top-1/2 z-20 hidden h-11 w-10 -translate-y-1/2 items-center justify-center rounded-xl border border-white/15 bg-black/55 text-white opacity-0 backdrop-blur-md transition-all hover:border-[#E50936] hover:bg-[#E50936] md:flex md:group-hover/hero:opacity-100"
-                >
-                  <ChevronLeft className="h-5 w-5" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next slide"
-                  onClick={() => setHeroIndex((i) => (i + 1) % heroPool.length)}
-                  className="focus-ring absolute right-3 top-1/2 z-20 hidden h-11 w-10 -translate-y-1/2 items-center justify-center rounded-xl border border-white/15 bg-black/55 text-white opacity-0 backdrop-blur-md transition-all hover:border-[#E50936] hover:bg-[#E50936] md:flex md:group-hover/hero:opacity-100"
-                >
-                  <ChevronRight className="h-5 w-5" />
-                </button>
-              </>
-            )}
-
-            <div className="relative z-10 flex min-h-[380px] flex-col justify-end p-5 sm:min-h-[420px] sm:p-7 md:min-h-[480px] md:px-14 md:pb-8 md:pt-12">
-              <div className="max-w-2xl">
-                <div className="mb-2.5 flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-md bg-[#E50936] px-2 py-0.5 text-[10px] font-black uppercase tracking-widest text-white shadow">
-                    N · {isSeriesType(activeHero.type) ? "Series" : "Featured"}
-                  </span>
-                  {activeHero.accessLevel === "vip_only" && (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-[#FBBF24] px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-black">
-                      <Crown className="h-3 w-3" /> VIP
-                    </span>
-                  )}
-                  {activeHero.quality && (
-                    <span className="rounded-md border border-white/15 bg-black/50 px-2 py-0.5 text-[11px] font-bold text-white backdrop-blur-sm">
-                      {shortQuality(activeHero.quality)}
-                    </span>
-                  )}
-                  {activeHero.type && (
-                    <span className="rounded-md bg-white/10 px-2 py-0.5 text-[11px] font-semibold text-[#D4D4D8]">
-                      {mediaTypeLabel(activeHero.type)}
-                    </span>
-                  )}
-                  {activeHero.rating && (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-black/60 px-2 py-0.5 text-[11px] font-bold text-[#FBBF24]">
-                      <Star className="h-3 w-3 fill-current" /> {activeHero.rating}
-                    </span>
-                  )}
-                </div>
-
-                <h1 className="font-display text-2xl font-black leading-tight tracking-tight text-white sm:text-3xl md:text-5xl">
-                  {cleanDisplayTitle(activeHero.title)}
-                </h1>
-                <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-[#D4D4D8] md:text-sm">
-                  {activeHero.synopsis || activeHero.uploadTime || "Stream in HD on NovaFilm."}
-                </p>
-
-                <div className="mt-5 flex flex-wrap items-center gap-2.5">
-                  <Link
-                    href={
-                      isSeriesType(activeHero.type)
-                        ? `/details?url=${encodeURIComponent(activeHero.link)}`
-                        : `/watch?url=${encodeURIComponent(activeHero.link)}&title=${encodeURIComponent(activeHero.title)}`
-                    }
-                  >
-                    <button
-                      type="button"
-                      className="focus-ring inline-flex h-10 items-center gap-2 rounded-xl bg-white px-5 text-sm font-extrabold text-black shadow-xl transition-transform hover:scale-[1.02] hover:bg-white/90 sm:h-11"
-                    >
-                      <Play className="h-4 w-4 fill-current" />
-                      {isSeriesType(activeHero.type) ? "View Episodes" : "Play Now"}
-                    </button>
-                  </Link>
-                  <Link href={`/details?url=${encodeURIComponent(activeHero.link)}`}>
-                    <button
-                      type="button"
-                      className="focus-ring inline-flex h-10 items-center gap-2 rounded-xl border border-white/20 bg-white/15 px-4 text-sm font-bold text-white backdrop-blur-md transition-colors hover:bg-white/25 sm:h-11"
-                    >
-                      <Info className="h-4 w-4" /> More Info
-                    </button>
-                  </Link>
-                </div>
-              </div>
-
-              {/* Dedicated non-overlapping Netflix-style bottom slider controls */}
-              {heroPool.length > 1 && (
-                <div className="mt-5 flex items-center justify-between gap-3 border-t border-white/10 pt-3">
-                  <div className="flex flex-1 items-center gap-1.5" role="tablist" aria-label="Featured slides">
-                    {heroPool.map((item, idx) => {
-                      const activeSlide = idx === heroIndex % heroPool.length;
-                      return (
-                        <button
-                          key={item.link}
-                          type="button"
-                          role="tab"
-                          aria-selected={activeSlide}
-                          aria-label={`Slide ${idx + 1}`}
-                          onClick={() => setHeroIndex(idx)}
-                          className={`h-1 rounded-full transition-all duration-300 ${
-                            activeSlide ? "w-9 bg-[#E50936]" : "w-4 bg-white/30 hover:bg-white/60"
-                          }`}
-                        />
-                      );
-                    })}
-                    <span className="ml-2 text-[11px] font-semibold tabular-nums text-[#A1A1AA]">
-                      {(heroIndex % heroPool.length) + 1} / {heroPool.length}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      aria-label="Previous slide"
-                      onClick={() => setHeroIndex((i) => (i - 1 + heroPool.length) % heroPool.length)}
-                      className="focus-ring flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/65 text-white backdrop-blur-sm transition-colors hover:border-[#E50936] hover:bg-[#E50936]"
-                    >
-                      <ChevronLeft className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Next slide"
-                      onClick={() => setHeroIndex((i) => (i + 1) % heroPool.length)}
-                      className="focus-ring flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-black/65 text-white backdrop-blur-sm transition-colors hover:border-[#E50936] hover:bg-[#E50936]"
-                    >
-                      <ChevronRight className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
-      )}
+      {/* Rotating hero slider */}
+      <HomeHeroSlider items={heroPool} reduceMotion={prefs.reduceMotion} />
 
       {/* OTT Platforms Slider */}
       {data?.ottPlatforms && data.ottPlatforms.length > 0 && (
