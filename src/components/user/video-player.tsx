@@ -26,6 +26,7 @@ import {
 import type { Episode, ExternalSubtitle, StreamItem, StreamsResponse } from "@/lib/schemas/catalogue";
 import { useAuth } from "@/lib/client/auth-context";
 import { useLibrary } from "@/lib/client/library-store";
+import { createPlaybackSessionId, type PlaybackEventType } from "@/lib/playback-telemetry";
 import { formatPlaybackTime, qualityRank, shortQuality } from "@/lib/utils";
 import { Button } from "@/components/shared/ui";
 import { toast } from "sonner";
@@ -80,15 +81,17 @@ export function VideoPlayer({
   episodeId,
   title,
   streamsData,
-  nextEpisode
+  nextEpisode,
+  episodeTitle = ""
 }: {
   contentUrl: string;
   episodeId: string;
   title: string;
   streamsData: StreamsResponse;
   nextEpisode?: Episode | null;
+  episodeTitle?: string;
 }) {
-  const { appConfig, authFetch } = useAuth();
+  const { appConfig, authFetch, user } = useAuth();
   const { prefs, findProgress, savePlaybackProgress, updatePrefs } = useLibrary();
   const downloadsEnabled = appConfig?.featureFlags?.downloadsEnabled !== false;
   const shellRef = useRef<HTMLDivElement | null>(null);
@@ -97,6 +100,9 @@ export function VideoPlayer({
   const dashRef = useRef<any>(null);
   const resumeHintRef = useRef<number | null>(null);
   const hideControlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const playbackSessionIdRef = useRef(createPlaybackSessionId());
+  const telemetryStartedRef = useRef(false);
+  const telemetryCompletedRef = useRef(false);
 
   const playableStreams = useMemo(
     () =>
@@ -203,6 +209,33 @@ export function VideoPlayer({
       document.removeEventListener("webkitfullscreenchange", onFsChange);
     };
   }, []);
+
+  useEffect(() => {
+    playbackSessionIdRef.current = createPlaybackSessionId();
+    telemetryStartedRef.current = false;
+    telemetryCompletedRef.current = false;
+  }, [contentUrl, episodeId]);
+
+  const reportPlaybackEvent = useCallback(
+    (event: PlaybackEventType) => {
+      if (!user || !contentUrl || !title.trim()) return;
+      void authFetch("/api/user/playback-events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          event,
+          contentUrl,
+          title: title.slice(0, 240),
+          episodeId: episodeId || "0",
+          episodeTitle: (episodeTitle || (episodeId && episodeId !== "0" ? `Episode ${episodeId}` : title)).slice(0, 240),
+          sessionId: playbackSessionIdRef.current
+        })
+      }).catch(() => {
+        // Analytics must never interrupt playback.
+      });
+    },
+    [authFetch, contentUrl, episodeId, episodeTitle, title, user?.uid]
+  );
 
   const persistProgress = useCallback(
     (force = false, markWatched = false) => {
@@ -586,7 +619,14 @@ export function VideoPlayer({
           playsInline
           preload="metadata"
           poster={streamsData.thumbnailImage || streamsData.posterImage || undefined}
-          onPlay={() => setPlaying(true)}
+          onPlay={() => {
+            setPlaying(true);
+            if (!telemetryStartedRef.current) {
+              telemetryStartedRef.current = true;
+              telemetryCompletedRef.current = false;
+              reportPlaybackEvent("start");
+            }
+          }}
           onPause={() => {
             setPlaying(false);
             persistProgress(true);
@@ -604,11 +644,16 @@ export function VideoPlayer({
           onEnded={() => {
             setPlaying(false);
             persistProgress(true, true);
+            if (!telemetryCompletedRef.current) {
+              telemetryCompletedRef.current = true;
+              reportPlaybackEvent("complete");
+            }
             if (nextEpisode && prefs.autoplayNext) setNextCountdown(5);
           }}
           onError={() => {
             setBuffering(false);
             setErrorMsg("Playback error on this server. Try switching servers or downloading.");
+            reportPlaybackEvent("error");
           }}
           onClick={() => {
             if (fullscreen) {

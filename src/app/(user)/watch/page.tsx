@@ -90,6 +90,7 @@ function WatchInner() {
       )
     : [];
   const currentIdx = flatEpisodes.findIndex((e) => e.id === ep);
+  const currentEpisode = currentIdx >= 0 ? flatEpisodes[currentIdx] : null;
   const nextEp = currentIdx >= 0 ? flatEpisodes[currentIdx + 1] || null : null;
   const displayTitle = streams.metadata?.title || streams.title || titleParam || "Now Playing";
 
@@ -101,6 +102,7 @@ function WatchInner() {
         title={displayTitle}
         streamsData={streams}
         nextEpisode={nextEp}
+        episodeTitle={currentEpisode?.title || ""}
       />
 
       <div className="grid gap-6 md:grid-cols-3">

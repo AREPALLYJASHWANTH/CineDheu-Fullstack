@@ -40,6 +40,7 @@ const ADMIN_NAV = [
     group: "Content",
     items: [
       { href: "/admin/catalogue", label: "Catalogue", icon: Film },
+      { href: "/admin/analytics", label: "Playback Analytics", icon: Activity },
       { href: "/admin/content-health", label: "Content Health", icon: Shield },
       { href: "/admin/sections", label: "Sections & Rails", icon: LayoutGrid },
       { href: "/admin/platforms", label: "OTT · Genres · Lang", icon: Tag },

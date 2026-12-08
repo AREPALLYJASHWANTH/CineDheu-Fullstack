@@ -35,6 +35,13 @@ service cloud.firestore {
     }
 
     /* ------------------------------------------------------------------
+       Privacy-preserving playback analytics (trusted server reads/writes)
+       ------------------------------------------------------------------ */
+    match /playbackEvents/{eventId} {
+      allow read, write: if false;
+    }
+
+    /* ------------------------------------------------------------------
        Users & personal data
        ------------------------------------------------------------------ */
     match /users/{userId} {
