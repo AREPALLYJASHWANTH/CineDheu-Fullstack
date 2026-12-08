@@ -1,3 +1,5 @@
+import { DEFAULT_NOTIFICATION_PREFERENCES } from "./notification-preferences";
+
 export const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_BASE_URL || "https://code9xstudio.foxsapp.workers.dev/api/"
 ).replace(/\/?$/, "/");
@@ -89,6 +91,7 @@ export const DEFAULT_USER_PREFERENCES = {
   showAdult: false,
   hiddenRecommendationLinks: [] as string[],
   likedRecommendationLinks: [] as string[],
+  notificationPreferences: DEFAULT_NOTIFICATION_PREFERENCES,
   watchlistFolders: [] as Array<{ id: string; name: string }>,
   syncSearchHistory: false,
   profileTheme: "obsidian" as "obsidian" | "crimson-gold" | "royal-noir" | "emerald-gold"

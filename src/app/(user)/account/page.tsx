@@ -7,6 +7,13 @@ import { getToken } from "firebase/messaging";
 import { Bell, Check, Cloud, Copy, Crown, LayoutDashboard, Lock, LogOut, Send, Shield, Sparkles, User as UserIcon } from "lucide-react";
 import { useAuth } from "@/lib/client/auth-context";
 import { useLibrary } from "@/lib/client/library-store";
+import {
+  NOTIFICATION_CATEGORIES,
+  NOTIFICATION_CATEGORY_LABELS,
+  normalizeNotificationPreferences,
+  type NotificationCategory,
+  type NotificationChannel
+} from "@/lib/notification-preferences";
 import { summarizeViewingStats, viewingBadges } from "@/lib/viewing-stats";
 import { getFirebaseClientMessaging, getPublicVapidKey, isVapidConfigured } from "@/lib/firebase/client";
 import { Badge, Button, Card, VipBadge } from "@/components/shared/ui";
@@ -14,7 +21,7 @@ import { toast } from "sonner";
 
 export default function AccountPage() {
   const { user, isAdmin, isVip, vip, unreadCount, authFetch, openAuthModal, resetPassword, signOut, refreshSessionAndVip } = useAuth();
-  const { cloudSyncEnabled, enableCloudSync, disableCloudSync, progress, watchlist } = useLibrary();
+  const { cloudSyncEnabled, enableCloudSync, disableCloudSync, progress, watchlist, prefs, updatePrefs } = useLibrary();
 
   const [displayName, setDisplayName] = useState(user?.displayName || "");
   const [savingName, setSavingName] = useState(false);
@@ -54,6 +61,16 @@ export default function AccountPage() {
   const name = user.displayName || user.email?.split("@")[0] || "NovaFilm Member";
   const viewingStats = summarizeViewingStats(progress, watchlist);
   const profileBadges = viewingBadges(viewingStats, isVip);
+  const notificationPreferences = normalizeNotificationPreferences(prefs.notificationPreferences);
+
+  const setNotificationChannel = (category: NotificationCategory, channel: NotificationChannel, enabled: boolean) => {
+    updatePrefs({
+      notificationPreferences: {
+        ...notificationPreferences,
+        [category]: { ...notificationPreferences[category], [channel]: enabled }
+      }
+    });
+  };
 
   const handleSaveName = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -279,12 +296,62 @@ export default function AccountPage() {
               <Bell className="h-4 w-4 text-[#E50936]" /> Push Notifications (FCM)
             </h2>
             <p className="text-xs text-[#A1A1AA]">
-              In-app notifications always appear in your inbox. Enable web push to receive update and VIP alerts when the tab is closed.
+              Register this device for push. Per-category in-app and push choices are managed below.
             </p>
-            <Button size="sm" variant="secondary" disabled={pushBusy} onClick={handleRegisterPush}>
+            <Button type="button" size="sm" variant="secondary" disabled={pushBusy} onClick={handleRegisterPush}>
               <Bell className="h-3.5 w-3.5" />
               {isVapidConfigured() ? "Enable Push on This Device" : "Push Unavailable (VAPID key not set)"}
             </Button>
+          </Card>
+
+          <Card className="space-y-4">
+            <div>
+              <h2 className="flex items-center gap-2 font-display text-base font-bold text-white">
+                <Bell className="h-4 w-4 text-[#E50936]" /> Notification Preferences
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#A1A1AA]">
+                Choose in-app inbox and push delivery per category. Push also requires permission, a registered push-enabled device, and provider configuration.
+              </p>
+            </div>
+            <div className="min-w-0 overflow-x-auto">
+              <table className="w-full min-w-[520px] text-left text-xs">
+                <thead className="text-[10px] uppercase tracking-wide text-[#71717A]">
+                  <tr>
+                    <th className="pb-2 font-semibold">Category</th>
+                    <th className="pb-2 text-center font-semibold">In-app</th>
+                    <th className="pb-2 text-center font-semibold">Push</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/10">
+                  {NOTIFICATION_CATEGORIES.map((category) => (
+                    <tr key={category}>
+                      <td className="min-w-0 py-3 pr-3">
+                        <p className="font-semibold text-white">{NOTIFICATION_CATEGORY_LABELS[category].label}</p>
+                        <p className="mt-0.5 text-[10px] leading-relaxed text-[#71717A]">{NOTIFICATION_CATEGORY_LABELS[category].description}</p>
+                      </td>
+                      <td className="py-3 text-center">
+                        <input
+                          type="checkbox"
+                          checked={notificationPreferences[category].inApp}
+                          onChange={(e) => setNotificationChannel(category, "inApp", e.target.checked)}
+                          aria-label={`${NOTIFICATION_CATEGORY_LABELS[category].label} in-app notifications`}
+                          className="h-4 w-4 accent-[#E50936]"
+                        />
+                      </td>
+                      <td className="py-3 text-center">
+                        <input
+                          type="checkbox"
+                          checked={notificationPreferences[category].push}
+                          onChange={(e) => setNotificationChannel(category, "push", e.target.checked)}
+                          aria-label={`${NOTIFICATION_CATEGORY_LABELS[category].label} push notifications`}
+                          className="h-4 w-4 accent-[#E50936]"
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </Card>
         </div>
 

@@ -2,6 +2,7 @@ import { FieldValue, type Firestore } from "firebase-admin/firestore";
 import type { Messaging } from "firebase-admin/messaging";
 import type { VipNotificationEvent } from "@/lib/schemas/vip";
 import type { BroadcastType } from "@/lib/schemas/admin";
+import { normalizeNotificationPreferences, notificationCategoryFor } from "@/lib/notification-preferences";
 import { validateAllowedDownloadUrl } from "@/lib/utils";
 import { writeAdminAudit } from "@/services/audit";
 
@@ -110,71 +111,105 @@ export async function dispatchIdempotentUserNotification(
   messaging: Messaging | null,
   uid: string,
   input: UserNotificationPayload
-): Promise<{ created: boolean; fcm: FcmSendMetrics }> {
-  const notifRef = db.collection("users").doc(uid).collection("notifications").doc(input.notificationId);
-  let created = false;
+): Promise<{ created: boolean; fcm: FcmSendMetrics; suppressedByPreferences?: boolean }> {
+  const userDoc = db.collection("users").doc(uid);
+  const notifRef = userDoc.collection("notifications").doc(input.notificationId);
+  const dispatchRef = userDoc.collection("notificationDispatches").doc(input.notificationId);
+  const preferenceSnap = await userDoc.collection("preferences").doc("main").get().catch(() => null);
+  const notificationPreferences = normalizeNotificationPreferences(preferenceSnap?.data()?.notificationPreferences);
+  const category = notificationCategoryFor(input.type, input.vipEvent);
+  const sendInApp = notificationPreferences[category].inApp;
+  const sendPush = notificationPreferences[category].push;
+
+  const noFcm = (note: string): FcmSendMetrics => ({
+    attempted: 0,
+    accepted: 0,
+    failed: 0,
+    invalidTokensRemoved: 0,
+    note
+  });
+
+  if (!sendInApp && !sendPush) {
+    return { created: false, fcm: noFcm("Notification disabled by user preferences."), suppressedByPreferences: true };
+  }
+
+  let dispatchCreated = false;
+  let inAppCreated = false;
   try {
-    // Atomic check + create prevents concurrent retries/scans from both creating + sending the same notification.
-    created = await db.runTransaction(async (tx) => {
-      const existing = await tx.get(notifRef);
-      if (existing.exists) return false;
-      tx.set(notifRef, {
-        title: input.title,
-        message: input.message,
+    // One atomic event marker protects in-app + push + in-app-disabled/push-only retries.
+    const txResult = await db.runTransaction(async (tx) => {
+      const existingDispatch = await tx.get(dispatchRef);
+      const existingNotification = await tx.get(notifRef);
+      if (existingDispatch.exists || existingNotification.exists) {
+        return { dispatchCreated: false, inAppCreated: false, duplicate: true };
+      }
+
+      tx.set(dispatchRef, {
+        notificationId: input.notificationId,
         type: input.type,
-        version: input.version || "",
-        channel: input.channel || "",
-        downloadUrl: input.downloadUrl || "",
-        releaseNotes: input.releaseNotes || "",
-        link: input.link || "",
-        broadcastId: input.broadcastId || "",
-        vipEvent: input.vipEvent || "",
-        read: false,
+        category,
+        inApp: sendInApp,
+        push: sendPush,
         createdAt: FieldValue.serverTimestamp()
       });
-      return true;
+
+      if (sendInApp) {
+        tx.set(notifRef, {
+          title: input.title,
+          message: input.message,
+          type: input.type,
+          version: input.version || "",
+          channel: input.channel || "",
+          downloadUrl: input.downloadUrl || "",
+          releaseNotes: input.releaseNotes || "",
+          link: input.link || "",
+          broadcastId: input.broadcastId || "",
+          vipEvent: input.vipEvent || "",
+          read: false,
+          createdAt: FieldValue.serverTimestamp()
+        });
+      }
+      return { dispatchCreated: true, inAppCreated: sendInApp, duplicate: false };
     });
+    dispatchCreated = txResult.dispatchCreated;
+    inAppCreated = txResult.inAppCreated;
   } catch (err) {
     const code = (err as { code?: number | string })?.code;
     const message = err instanceof Error ? err.message : String(err || "");
-    if (code === 6 || code === "6" || code === "ALREADY_EXISTS" || message.includes("ALREADY_EXISTS")) created = false;
+    if (code === 6 || code === "6" || code === "ALREADY_EXISTS" || message.includes("ALREADY_EXISTS")) dispatchCreated = false;
     else throw err;
   }
-  if (!created) {
-    return {
-      created: false,
-      fcm: {
-        attempted: 0,
-        accepted: 0,
-        failed: 0,
-        invalidTokensRemoved: 0,
-        note: "Duplicate notification suppressed via deterministic ID."
-      }
-    };
+  if (!dispatchCreated) {
+    return { created: false, fcm: noFcm("Duplicate notification suppressed via deterministic ID.") };
   }
 
-  const devSnap = await db.collection("users").doc(uid).collection("devices").limit(20).get();
-  const tokens = devSnap.docs
-    .map((d) => {
-      const data = d.data();
-      if (data.pushEnabled === false || typeof data.token !== "string" || !data.token) return null;
-      return { token: data.token, refPath: d.ref.path };
-    })
-    .filter((x): x is { token: string; refPath: string } => x !== null);
+  let fcm: FcmSendMetrics;
+  if (sendPush) {
+    const devSnap = await userDoc.collection("devices").limit(20).get();
+    const tokens = devSnap.docs
+      .map((d) => {
+        const data = d.data();
+        if (data.pushEnabled === false || typeof data.token !== "string" || !data.token) return null;
+        return { token: data.token, refPath: d.ref.path };
+      })
+      .filter((x): x is { token: string; refPath: string } => x !== null);
 
-  const fcm = await sendFcmToTokens(db, messaging, tokens, {
-    title: input.title,
-    body: input.message,
-    data: {
-      type: String(input.type),
-      notificationId: input.notificationId,
-      link: input.link || "",
-      vipEvent: input.vipEvent || ""
-    },
-    link: input.link || "/notifications"
-  });
+    fcm = await sendFcmToTokens(db, messaging, tokens, {
+      title: input.title,
+      body: input.message,
+      data: {
+        type: String(input.type),
+        notificationId: input.notificationId,
+        link: input.link || "",
+        vipEvent: input.vipEvent || ""
+      },
+      link: input.link || "/notifications"
+    });
+  } else {
+    fcm = noFcm("Push disabled by user preferences.");
+  }
 
-  return { created: true, fcm };
+  return { created: inAppCreated, fcm };
 }
 
 export async function publishBroadcastById(
@@ -234,6 +269,9 @@ export async function publishBroadcastById(
 
       const batch = db.batch();
       const tokenRefs: Array<{ token: string; refPath: string }> = [];
+      let pageInboxCount = 0;
+      const broadcastType = String(broadcastData.type || "announcement");
+      const category = notificationCategoryFor(broadcastType);
 
       for (const userDoc of page.docs) {
         const u = userDoc.data();
@@ -241,38 +279,49 @@ export async function publishBroadcastById(
         if (audience === "vip_members" && !isVip) continue;
         if (audience === "free_members" && isVip) continue;
 
-        targetCount++;
-        const notifRef = userDoc.ref.collection("notifications").doc(broadcastId);
-        // Deterministic document ID == broadcastId prevents duplicate inbox entries on retry.
-        batch.set(
-          notifRef,
-          {
-            title: String(broadcastData.title || ""),
-            message: String(broadcastData.message || ""),
-            type: String(broadcastData.type || "announcement"),
-            version: String(broadcastData.version || ""),
-            channel: String(broadcastData.channel || ""),
-            downloadUrl: String(broadcastData.downloadUrl || ""),
-            releaseNotes: String(broadcastData.releaseNotes || ""),
-            link: String(broadcastData.link || ""),
-            broadcastId,
-            read: false,
-            createdAt: FieldValue.serverTimestamp()
-          },
-          { merge: true }
-        );
-        inboxCount++;
+        const preferenceSnap = await userDoc.ref.collection("preferences").doc("main").get().catch(() => null);
+        const notificationPreferences = normalizeNotificationPreferences(preferenceSnap?.data()?.notificationPreferences);
+        const sendInApp = notificationPreferences[category].inApp;
+        const sendPush = notificationPreferences[category].push;
+        if (!sendInApp && !sendPush) continue;
 
-        const devicesSnap = await userDoc.ref.collection("devices").limit(20).get();
-        for (const dev of devicesSnap.docs) {
-          const d = dev.data();
-          if (d.pushEnabled !== false && typeof d.token === "string" && d.token) {
-            tokenRefs.push({ token: d.token, refPath: dev.ref.path });
+        targetCount++;
+        if (sendInApp) {
+          const notifRef = userDoc.ref.collection("notifications").doc(broadcastId);
+          // Deterministic document ID == broadcastId prevents duplicate inbox entries on retry.
+          batch.set(
+            notifRef,
+            {
+              title: String(broadcastData.title || ""),
+              message: String(broadcastData.message || ""),
+              type: broadcastType,
+              version: String(broadcastData.version || ""),
+              channel: String(broadcastData.channel || ""),
+              downloadUrl: String(broadcastData.downloadUrl || ""),
+              releaseNotes: String(broadcastData.releaseNotes || ""),
+              link: String(broadcastData.link || ""),
+              broadcastId,
+              read: false,
+              createdAt: FieldValue.serverTimestamp()
+            },
+            { merge: true }
+          );
+          inboxCount++;
+          pageInboxCount++;
+        }
+
+        if (sendPush) {
+          const devicesSnap = await userDoc.ref.collection("devices").limit(20).get();
+          for (const dev of devicesSnap.docs) {
+            const d = dev.data();
+            if (d.pushEnabled !== false && typeof d.token === "string" && d.token) {
+              tokenRefs.push({ token: d.token, refPath: dev.ref.path });
+            }
           }
         }
       }
 
-      if (inboxCount > 0) {
+      if (pageInboxCount > 0) {
         await batch.commit();
       }
 
