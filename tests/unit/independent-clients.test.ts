@@ -4,6 +4,7 @@ import {
   aniFamClient,
   buildIndependentApiUrl,
   createIndependentApiClient,
+  getIndependentClientRegistry,
   inMovieBoxClient,
   openSubtitlesClient,
   tmdbClient
@@ -104,5 +105,25 @@ describe("independent external API clients", () => {
     expect(thrown).toBeInstanceOf(Error);
     expect(String(thrown)).not.toContain("SECRET");
     expect(String(thrown)).not.toContain("https://example.test/items");
+  });
+
+  it("reports safe independent client registry metadata without exposing API keys", () => {
+    process.env.TMDB_API_KEY = "tmdb-secret-value";
+    process.env.OPENSUBTITLES_API_KEY = "subs-secret-value";
+
+    const registry = getIndependentClientRegistry();
+    expect(registry).toHaveLength(5);
+    expect(registry.map((c) => c.baseUrl)).toEqual([
+      "https://api6.aoneroom.com/",
+      "https://api.inmoviebox.com/",
+      "https://anifam.net/",
+      "https://api.themoviedb.org/3/",
+      "https://api.opensubtitles.com/api/v1/"
+    ]);
+    expect(registry.find((c) => c.id === "tmdb")?.configured).toBe(true);
+    expect(registry.find((c) => c.id === "opensubtitles")?.configured).toBe(true);
+    const serialized = JSON.stringify(registry);
+    expect(serialized).not.toContain("tmdb-secret-value");
+    expect(serialized).not.toContain("subs-secret-value");
   });
 });

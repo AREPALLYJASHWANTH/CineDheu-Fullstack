@@ -57,6 +57,20 @@ function normalizedBaseUrl(baseUrl: string): string {
   return baseUrl.endsWith("/") ? baseUrl : `${baseUrl}/`;
 }
 
+function resolveConfiguredHost(envVar: string, fallbackUrl: string): string {
+  const raw = process.env[envVar]?.trim();
+  if (!raw) return normalizedBaseUrl(fallbackUrl);
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return normalizedBaseUrl(parsed.toString());
+    }
+  } catch {
+    // Fall back safely to default observed host
+  }
+  return normalizedBaseUrl(fallbackUrl);
+}
+
 function cleanRelativePath(path: string): string {
   if (!path || typeof path !== "string") throw new Error("API path is required.");
   if (/^[a-z][a-z\d+.-]*:/i.test(path) || path.startsWith("//") || path.includes("\\")) {
@@ -143,35 +157,35 @@ export function createIndependentApiClient(config: ClientConfig): IndependentApi
 /** MovieBox / WeFeed observed host; observed routes still require live authorization and schema verification. */
 export const aoneRoomClient = createIndependentApiClient({
   name: "api6.aoneroom.com",
-  baseUrl: "https://api6.aoneroom.com/",
-  headers: {
+  baseUrl: resolveConfiguredHost("AONEROOM_API_BASE_URL", "https://api6.aoneroom.com/"),
+  headers: () => ({
     "User-Agent": "MovieBoxPro/16.2.1 (Android 12; Pixel 6)",
     "X-M-Version": "16.2.1",
     Accept: "application/json",
     "Content-Type": "application/json;charset=UTF-8",
-    Referer: "https://api6.aoneroom.com/",
+    Referer: resolveConfiguredHost("AONEROOM_API_BASE_URL", "https://api6.aoneroom.com/"),
     "X-Play-Mode": "2"
-  }
+  })
 });
 
 /** Separate observed Castle/alternate API host; provider mapping is not asserted. */
 export const inMovieBoxClient = createIndependentApiClient({
   name: "api.inmoviebox.com",
-  baseUrl: "https://api.inmoviebox.com/",
+  baseUrl: resolveConfiguredHost("INMOVIEBOX_API_BASE_URL", "https://api.inmoviebox.com/"),
   headers: { Accept: "application/json", "Content-Type": "application/json;charset=UTF-8" }
 });
 
 /** Separate AniFam API host; no route contracts are inferred. */
 export const aniFamClient = createIndependentApiClient({
   name: "anifam.net",
-  baseUrl: "https://anifam.net/",
+  baseUrl: resolveConfiguredHost("ANIFAM_API_BASE_URL", "https://anifam.net/"),
   headers: { Accept: "application/json", "Content-Type": "application/json;charset=UTF-8" }
 });
 
 /** Independent TMDb v3 client. Credentials stay server-side; no route is called by this module. */
 export const tmdbClient = createIndependentApiClient({
   name: "api.themoviedb.org",
-  baseUrl: "https://api.themoviedb.org/3/",
+  baseUrl: resolveConfiguredHost("TMDB_API_BASE_URL", "https://api.themoviedb.org/3/"),
   headers: { Accept: "application/json", "Content-Type": "application/json;charset=UTF-8" },
   defaultQuery: () => ({ api_key: process.env.TMDB_API_KEY?.trim() || null })
 });
@@ -179,7 +193,7 @@ export const tmdbClient = createIndependentApiClient({
 /** Independent OpenSubtitles client; authentication uses a server-only API key header when configured. */
 export const openSubtitlesClient = createIndependentApiClient({
   name: "api.opensubtitles.com",
-  baseUrl: "https://api.opensubtitles.com/api/v1/",
+  baseUrl: resolveConfiguredHost("OPENSUBTITLES_API_BASE_URL", "https://api.opensubtitles.com/api/v1/"),
   headers: () => ({
     Accept: "application/json",
     "Content-Type": "application/json;charset=UTF-8",
@@ -187,3 +201,59 @@ export const openSubtitlesClient = createIndependentApiClient({
     ...(process.env.OPENSUBTITLES_API_KEY?.trim() ? { "Api-Key": process.env.OPENSUBTITLES_API_KEY!.trim() } : {})
   })
 });
+
+export const INDEPENDENT_API_CLIENTS = {
+  aoneroom: aoneRoomClient,
+  inmoviebox: inMovieBoxClient,
+  anifam: aniFamClient,
+  tmdb: tmdbClient,
+  opensubtitles: openSubtitlesClient
+} as const;
+
+export interface IndependentClientStatus {
+  id: keyof typeof INDEPENDENT_API_CLIENTS;
+  name: string;
+  baseUrl: string;
+  configured: boolean;
+  authMode: "headers" | "api_key_query" | "api_key_header";
+}
+
+export function getIndependentClientRegistry(): IndependentClientStatus[] {
+  return [
+    {
+      id: "aoneroom",
+      name: aoneRoomClient.name,
+      baseUrl: aoneRoomClient.baseUrl,
+      configured: true,
+      authMode: "headers"
+    },
+    {
+      id: "inmoviebox",
+      name: inMovieBoxClient.name,
+      baseUrl: inMovieBoxClient.baseUrl,
+      configured: true,
+      authMode: "headers"
+    },
+    {
+      id: "anifam",
+      name: aniFamClient.name,
+      baseUrl: aniFamClient.baseUrl,
+      configured: true,
+      authMode: "headers"
+    },
+    {
+      id: "tmdb",
+      name: tmdbClient.name,
+      baseUrl: tmdbClient.baseUrl,
+      configured: Boolean(process.env.TMDB_API_KEY?.trim()),
+      authMode: "api_key_query"
+    },
+    {
+      id: "opensubtitles",
+      name: openSubtitlesClient.name,
+      baseUrl: openSubtitlesClient.baseUrl,
+      configured: Boolean(process.env.OPENSUBTITLES_API_KEY?.trim()),
+      authMode: "api_key_header"
+    }
+  ];
+}

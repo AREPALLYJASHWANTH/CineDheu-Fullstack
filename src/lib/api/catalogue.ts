@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
-import { API_BASE_URL, CACHE_TTL_MS, GITHUB_RELEASES_URL, TMDB_API_BASE } from "@/lib/constants";
+import { API_BASE_URL, CACHE_TTL_MS, GITHUB_RELEASES_URL } from "@/lib/constants";
+import { tmdbClient } from "@/lib/api/independent-clients";
 import {
   normalizeDetailsResponse,
   normalizeEpisodesResponse,
@@ -215,14 +216,17 @@ export async function fetchTmdbEnrichment(query: string, type: "movie" | "series
   }
   const cleanQuery = query.replace(/\(\d{4}\).*$/, "").replace(/\[[^\]]*\]/g, "").trim();
   const kind = type === "series" ? "tv" : "movie";
-  const searchUrl = new URL(`search/${kind}`, TMDB_API_BASE);
-  searchUrl.searchParams.set("api_key", apiKey);
-  searchUrl.searchParams.set("query", cleanQuery);
-  if (year && /^\d{4}$/.test(year)) {
-    searchUrl.searchParams.set(kind === "movie" ? "year" : "first_air_date_year", year);
-  }
   try {
-    const sRes = await fetch(searchUrl.toString(), { signal: AbortSignal.timeout(10000), cache: "no-store" });
+    const sRes = await tmdbClient.get(
+      `search/${kind}`,
+      {
+        query: cleanQuery,
+        ...(year && /^\d{4}$/.test(year)
+          ? { [kind === "movie" ? "year" : "first_air_date_year"]: year }
+          : {})
+      },
+      { cache: "no-store", timeoutMs: 10000 }
+    );
     if (!sRes.ok) {
       return { configured: true, status: "ERROR", reason: `TMDb search failed (HTTP ${sRes.status}).` };
     }
@@ -231,10 +235,11 @@ export async function fetchTmdbEnrichment(query: string, type: "movie" | "series
     if (!hit || !hit.id) {
       return { configured: true, status: "NOT_FOUND", reason: "No matching TMDb entry found." };
     }
-    const detailUrl = new URL(`${kind}/${hit.id}`, TMDB_API_BASE);
-    detailUrl.searchParams.set("api_key", apiKey);
-    detailUrl.searchParams.set("append_to_response", "credits,videos,recommendations");
-    const dRes = await fetch(detailUrl.toString(), { signal: AbortSignal.timeout(10000), cache: "no-store" });
+    const dRes = await tmdbClient.get(
+      `${kind}/${hit.id}`,
+      { append_to_response: "credits,videos,recommendations" },
+      { cache: "no-store", timeoutMs: 10000 }
+    );
     if (!dRes.ok) {
       return { configured: true, status: "ERROR", reason: `TMDb details failed (HTTP ${dRes.status}).` };
     }
